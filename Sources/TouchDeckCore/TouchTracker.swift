@@ -23,6 +23,8 @@ public enum TouchEvent: Equatable {
     case typed(cell: Int)
     /// The finger lifted inside the icon zone of this slider.
     case sliderButton(index: Int)
+    /// The finger lifted on this tab of the panel strip.
+    case tab(index: Int)
 }
 
 /// Turns raw multitouch frames into deck events.
@@ -41,6 +43,7 @@ public struct TouchTracker {
     public enum Capture: Equatable {
         case slider(Int)
         case sliderButton(Int)
+        case tab(Int)
         case panel
         case none
     }
@@ -56,7 +59,10 @@ public struct TouchTracker {
     }
 
     public let layout: DeckLayout
-    public let panel: Panel
+    /// Switching panels drops the fingers on the old grid, so they don't type on the new one.
+    public var panel: Panel {
+        didSet { fingers = fingers.filter { $0.value.capture != .panel } }
+    }
     /// Sliders whose icon zone acts as a button.
     public let buttons: Set<Int>
     public private(set) var fingers: [Int: Finger] = [:]
@@ -68,6 +74,14 @@ public struct TouchTracker {
         self.layout = layout
         self.panel = panel
         self.buttons = buttons
+    }
+
+    /// Tabs currently under the finger that pressed them.
+    public var pressedTabs: Set<Int> {
+        Set(fingers.values.compactMap { f in
+            if case let .tab(i) = f.capture, layout.region(at: f.position) == .tab(i) { return i }
+            return nil
+        })
     }
 
     /// Slider buttons currently under the finger that pressed them.
@@ -144,6 +158,7 @@ public struct TouchTracker {
         switch layout.region(at: p) {
         case let .slider(i): return .slider(i)
         case let .sliderButton(i): return buttons.contains(i) ? .sliderButton(i) : .slider(i)
+        case let .tab(i): return .tab(i)
         case .panel: return .panel
         case nil: return .none
         }
@@ -152,6 +167,9 @@ public struct TouchTracker {
     private func lift(_ f: Finger) -> [TouchEvent] {
         if case let .sliderButton(i) = f.capture {
             return layout.region(at: f.position) == .sliderButton(i) ? [.sliderButton(index: i)] : []
+        }
+        if case let .tab(i) = f.capture {
+            return layout.region(at: f.position) == .tab(i) ? [.tab(index: i)] : []
         }
         guard f.capture == .panel, let cell = layout.cellIndex(at: f.position, in: panel) else { return [] }
         if cell == f.cell, f.repeatsSent > 0 { return [] }   // already typed by holding

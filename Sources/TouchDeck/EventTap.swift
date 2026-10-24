@@ -21,6 +21,11 @@ final class EventTap {
         }
     }
 
+    /// Closes the deck from the app side (e.g. after launching an app from it).
+    func dismiss() {
+        apply(guardMachine.handle(.dismiss, at: now()))
+    }
+
     func setTapToToggle(_ on: Bool) {
         Self.tapToToggle = on
         guardMachine.tapToToggle = on

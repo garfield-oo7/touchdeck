@@ -28,6 +28,8 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>The Dev pad switches to a Safari tab that already shows the page you tapped, instead of opening a new one.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>

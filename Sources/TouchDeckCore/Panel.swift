@@ -8,10 +8,32 @@ public struct KeyStroke: Equatable {
     }
 }
 
+/// What a cell does when a finger lifts inside it.
+public enum CellAction: Equatable {
+    /// Type a key into the frontmost app.
+    case key(KeyStroke)
+    /// Open a URL in Safari, switching to an existing tab whose URL starts with it.
+    case safari(String)
+    /// Open a URL in the default browser.
+    case url(String)
+    /// Open or bring forward an app, by name ("Cursor"), bundle id or path.
+    case app(String)
+    /// Run a shell command (zsh, in the background).
+    case shell(String)
+
+    /// Launch-type actions close a tapped-open deck; you're off to another app.
+    public var closesDeck: Bool {
+        if case .key = self { return false }
+        return true
+    }
+}
+
 /// A cell in a panel grid. Rows count from the top (row 0 is the top row).
 public struct PanelCell: Equatable {
     public var label: String
-    public var key: KeyStroke
+    public var action: CellAction
+    /// SF Symbol drawn above the label, if any.
+    public var icon: String?
     public var column: Int
     public var row: Int
     public var columnSpan: Int
@@ -21,10 +43,22 @@ public struct PanelCell: Equatable {
 
     public init(_ label: String, _ key: KeyStroke, column: Int, row: Int, columnSpan: Int = 1, rowSpan: Int = 1,
                 repeats: Bool = false) {
-        self.label = label; self.key = key
+        self.init(label, action: .key(key), column: column, row: row, columnSpan: columnSpan, rowSpan: rowSpan,
+                  repeats: repeats)
+    }
+
+    public init(_ label: String, action: CellAction, icon: String? = nil, column: Int, row: Int,
+                columnSpan: Int = 1, rowSpan: Int = 1, repeats: Bool = false) {
+        self.label = label; self.action = action; self.icon = icon
         self.column = column; self.row = row
         self.columnSpan = columnSpan; self.rowSpan = rowSpan
         self.repeats = repeats
+    }
+
+    /// The keystroke, for key cells.
+    public var key: KeyStroke? {
+        if case let .key(k) = action { return k }
+        return nil
     }
 
     public func covers(column c: Int, row r: Int) -> Bool {

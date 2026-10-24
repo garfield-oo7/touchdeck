@@ -1,10 +1,14 @@
 import AppKit
 import TouchDeckCore
 
-/// Owns the overlay and turns touch frames into slider changes and keystrokes.
+/// Owns the overlay and turns touch frames into slider changes, keystrokes and
+/// launcher actions.
 final class DeckController {
-    let layout = DeckLayout()
-    let panel: Panel = NumpadPanel()
+    let store = PanelStore()
+    lazy var layout = DeckLayout(tabCount: store.panels.count)
+    private var panel: Panel { store.selected }
+    /// Asks the event tap to close the deck (after a launcher action).
+    var onRequestClose: () -> Void = {}
     let mic: MicControl
     let controls: [Control]
     private var micIndex: Int { controls.firstIndex { $0 === mic }! }
@@ -49,12 +53,16 @@ final class DeckController {
         guard !isShowing else { return }
         isShowing = true
         // Devices may have come or gone since last time (AirPods connected, ...).
+        store.reloadIfChanged()
+        overlay.deckView.panel = panel
         tracker = TouchTracker(layout: layout, panel: panel, buttons: buttonSliders())
         // Hold-to-repeat on ⌫ follows System Settings → Keyboard → Key repeat.
         tracker.repeatDelay = NSEvent.keyRepeatDelay
         tracker.repeatInterval = max(0.02, NSEvent.keyRepeatInterval)
         mic.refresh()
         state = DeckState(sliders: controls.map(sliderState))
+        state.tabs = store.panels.map(\.name)
+        state.selectedTab = store.selectedIndex
         baseHint = latched ? "Tap ⌃ to close" : nil
         state.hint = baseHint
         applied = [:]
@@ -102,8 +110,17 @@ final class DeckController {
                 pending[index] = value
             case let .sliderButton(index):
                 cycle(index)
+            case let .tab(index):
+                selectPanel(index)
             case let .typed(cell):
-                KeySender.send(panel.cells[cell].key)
+                let action = panel.cells[cell].action
+                ActionRunner.run(action)
+                if action.closesDeck {
+                    flash(cell)
+                    // Let the flash show, then get out of the way of the app being opened.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.onRequestClose() }
+                    continue
+                }
                 // Repeats come 20+ times a second; one tick per 100 ms is plenty.
                 if Self.now() - lastHaptic > 0.1 {
                     lastHaptic = Self.now()
@@ -114,9 +131,24 @@ final class DeckController {
         }
         state.highlightedCells = tracker.highlightedCells
         state.pressedButtons = tracker.pressedButtons
+        state.pressedTabs = tracker.pressedTabs
         state.touches = tracker.fingers.values.map(\.position)
         overlay.deckView.state = state
     }
+
+    private func selectPanel(_ index: Int) {
+        guard index != store.selectedIndex, index < store.panels.count else { return }
+        store.selectedIndex = index
+        tracker.panel = panel
+        overlay.deckView.panel = panel
+        state.selectedTab = index
+        state.highlightedCells = []
+        state.flashedCells = []
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
+    /// Menu: open the Dev pad's text file for editing.
+    func editDevPad() { store.editDevPad() }
 
     private func buttonSliders() -> Set<Int> {
         Set(controls.indices.filter { controls[$0].canCycle })

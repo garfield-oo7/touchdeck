@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap.onHide = { [weak self] in self?.deck.hide() }
 
         murmur.onChange = { [weak self] in self?.deck.murmurChanged() }
+        deck.onRequestClose = { [weak self] in self?.tap.dismiss() }
         _ = deck
         murmur.start()
 
@@ -74,6 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else { status = "Event tap unavailable" }
         menu.addItem(disabled(status))
         if deviceCount == 0 { menu.addItem(disabled("No trackpad found")) }
+        menu.addItem(.separator())
+
+        menu.addItem(item("Edit Dev Pad…", #selector(editDevPad)))
         menu.addItem(.separator())
 
         menu.addItem(deviceMenu("Microphone", input: true))
@@ -127,6 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         parent.submenu = sub
         return parent
     }
+
+    @objc private func editDevPad() { deck.editDevPad() }
 
     @objc private func resetMic() { deck.resetMicSensitivity() }
 

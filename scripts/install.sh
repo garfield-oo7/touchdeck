@@ -66,7 +66,8 @@ else
   echo "  Accessibility will need re-granting after each build."
   sign_as="-"
 fi
-codesign --force --options runtime --timestamp=none --identifier "$BUNDLE_ID" --sign "$sign_as" "$app"
+codesign --force --options runtime --timestamp=none --identifier "$BUNDLE_ID" \
+  --entitlements Resources/TouchDeck.entitlements --sign "$sign_as" "$app"
 codesign --verify --strict "$app"
 
 if pgrep -xq TouchDeck; then

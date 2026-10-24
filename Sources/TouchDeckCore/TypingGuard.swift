@@ -42,6 +42,8 @@ public struct TypingGuard {
         case timer(blocked: Bool)
         /// The event tap was disabled and re-enabled; resync from the current modifier state.
         case resync(control: Bool, others: Bool)
+        /// The app closes the deck itself (e.g. after launching an app from it).
+        case dismiss
     }
 
     public enum Effect: Equatable {
@@ -104,6 +106,14 @@ public struct TypingGuard {
 
         case .mouseMove:
             return Output(swallow: isShowing)
+
+        case .dismiss:
+            switch state {
+            case .latched: state = .idle; return Output(effect: .hide)
+            // Control is still down; don't reopen until it's released.
+            case .active, .closing: state = .suppressed; return Output(effect: .hide)
+            case .idle, .armed, .suppressed: return Output()
+            }
 
         case let .timer(blocked):
             guard case let .armed(since) = state else { return Output() }

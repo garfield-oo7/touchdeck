@@ -23,6 +23,11 @@ struct DeckState {
     var touches: [Point] = []
     /// Small text at the top edge, e.g. how to close a toggled-open deck.
     var hint: String? = nil
+    /// Panel names for the tab strip (shown with more than one), the selected one, and
+    /// tabs under a finger.
+    var tabs: [String] = []
+    var selectedTab = 0
+    var pressedTabs: Set<Int> = []
 }
 
 /// Borderless, non-activating, click-through panel. It must never take focus, so typed
@@ -32,6 +37,7 @@ final class OverlayPanel: NSPanel {
 
     init(layout: DeckLayout, panel: Panel) {
         deckView = DeckView(layout: layout, panel: panel)
+        
         super.init(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         isFloatingPanel = true
@@ -98,7 +104,7 @@ final class OverlayPanel: NSPanel {
 /// (x, y) on the pad is at the same relative spot in the view.
 final class DeckView: NSView {
     let layout: DeckLayout
-    let panel: Panel
+    var panel: Panel { didSet { needsDisplay = true } }
     var state = DeckState() { didSet { needsDisplay = true } }
     /// Fill the background (for snapshots, where there is no glass behind the view).
     var drawsBackdrop = false
@@ -130,6 +136,7 @@ final class DeckView: NSView {
             NSBezierPath(roundedRect: bounds, xRadius: 28, yRadius: 28).fill()
         }
         for i in 0..<layout.sliderCount { drawSlider(i) }
+        if state.tabs.count > 1 { for i in state.tabs.indices { drawTab(i) } }
         for (i, cell) in panel.cells.enumerated() { drawCell(cell, index: i) }
         if let hint = state.hint {
             drawText(hint, centeredAt: NSPoint(x: bounds.midX, y: bounds.maxY - inset / 2 - 1),
@@ -218,8 +225,31 @@ final class DeckView: NSView {
         }
         color.setFill()
         path.fill()
-        drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY),
-                 font: .systemFont(ofSize: 26, weight: .medium), alpha: 0.95)
+        if let icon = cell.icon,
+           let image = NSImage(systemSymbolName: icon, accessibilityDescription: cell.label)?
+            .withSymbolConfiguration(.init(pointSize: 20, weight: .medium)) {
+            let tinted = image.tinted(.white.withAlphaComponent(0.92))
+            let s = tinted.size
+            tinted.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 14),
+                     font: .systemFont(ofSize: 12, weight: .semibold), alpha: 0.9)
+        } else {
+            // Short labels (digits) big; longer ones (app names) smaller.
+            let size: CGFloat = cell.label.count <= 2 ? 26 : 14
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY),
+                     font: .systemFont(ofSize: size, weight: .medium), alpha: 0.95)
+        }
+    }
+
+    private func drawTab(_ index: Int) {
+        let r = viewRect(layout.tabRect(index)).insetBy(dx: 5, dy: 5)
+        let selected = index == state.selectedTab
+        let color: NSColor = state.pressedTabs.contains(index) ? .white.withAlphaComponent(0.38)
+            : selected ? .white.withAlphaComponent(0.22) : .white.withAlphaComponent(0.06)
+        color.setFill()
+        NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2).fill()
+        drawText(state.tabs[index], centeredAt: NSPoint(x: r.midX, y: r.midY),
+                 font: .systemFont(ofSize: 12, weight: selected ? .bold : .medium), alpha: selected ? 1 : 0.6)
     }
 
     private func drawText(_ s: String, centeredAt p: NSPoint, font: NSFont, alpha: CGFloat) {

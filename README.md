@@ -25,9 +25,35 @@ Hold **Control**, or just tap it, and your MacBook trackpad turns into a control
 - **Hold** Control: the deck shows after 200 ms and closes when you let go.
 - **Tap** Control (press and release it on its own, quicker than 200 ms): the deck opens and stays open, with "Tap ⌃ to close" at the top. Tap Control again to close it. Pressing any other key also closes it, and the key goes through as usual. You can turn tapping off in the menu: **Tap Control to Toggle Deck**.
 
-The panels are meant to be swapped out, so the numpad is only the first one.
-
 ![deck snapshot](docs/snapshot.png)
+
+## Panels: Numpad and Dev pad
+
+The right side has a tab strip at the top: **Numpad** and **Dev**. Tap a tab to switch. TouchDeck remembers the last one.
+
+The **Dev pad** is a launcher. Lift a finger on a cell to open it, and the deck closes so you land in that app:
+
+| Cell | Opens |
+|---|---|
+| T3 Mac | T3 Code on this Mac, `http://localhost:3773/`, in Safari |
+| T3 Box | T3 Code on the Linux dev box (`lostcase` on Tailscale), `http://100.70.46.2:3773/`, in Safari |
+| T3 App | the T3 Code (Nightly) app |
+| Cursor, Ghostty, Claude, ChatGPT, Safari | those apps |
+
+For Safari cells, if a tab already shows that address (any page under it), TouchDeck switches to that tab instead of opening another. The first time, macOS asks whether TouchDeck may control Safari. If you say no, it just opens a new tab.
+
+![dev pad snapshot](docs/snapshot-dev.png)
+
+**Edit it:** menu bar → **Edit Dev Pad…** opens `~/Library/Application Support/TouchDeck/DevPad.txt` (created from the default the first time). Changes apply the next time the deck opens. One cell per line, filled 4 per row, up to 16:
+
+```
+# label  | SF Symbol (or -) | action
+T3 Mac   | laptopcomputer   | safari http://localhost:3773/
+Cursor   | cursorarrow.rays | app Cursor
+SSH Box  | terminal.fill    | shell open -na Ghostty --args -e ssh lostcase
+```
+
+Actions: `safari URL` (switch to or open a tab), `url URL` (default browser), `app NAME` (app name, bundle id or path), `shell COMMAND` (runs in the background with zsh). Lines that don't parse are skipped and logged. Icons are [SF Symbols](https://developer.apple.com/sf-symbols/) names.
 
 ## Install
 
@@ -51,10 +77,11 @@ The script also remembers the signature it last installed. If that changes (for 
 ## Uninstall
 
 ```sh
-scripts/uninstall.sh      # asks first; --yes to skip the question
+scripts/uninstall.sh                # asks first; --yes to skip the question
+scripts/uninstall.sh --keep-panels  # keep your Dev pad file
 ```
 
-It quits TouchDeck, removes the login item, the app, its settings, and its privacy permissions. It prints how to delete the "TouchDeck Dev" certificate if you want that gone too.
+It quits TouchDeck, removes the login item, the app, its settings, your Dev pad file, and its privacy permissions. It prints how to delete the "TouchDeck Dev" certificate if you want that gone too.
 
 ## Permissions
 
@@ -63,6 +90,8 @@ On first launch a **setup window** shows the permission with a button to grant i
 | Permission | Why |
 |---|---|
 | **Accessibility** (newer macOS calls the list *Device Control and Data Access*) | The active event tap that watches Control and other keys (so a Ctrl-shortcut always cancels the deck), and blocks trackpad clicks and scrolls while the deck is up. Also needed to post the numpad keystrokes. |
+
+**Automation → Safari** is asked for the first time you tap a Safari cell on the Dev pad, so it can switch to an open tab. It's optional.
 
 TouchDeck does not need **Input Monitoring**: key events are covered by the Accessibility grant (on macOS 27 the app gets no Input Monitoring row at all). Trackpad touches arrive without any permission.
 
@@ -75,7 +104,8 @@ The app retries the event tap every 2 s after you grant Accessibility. If someth
 ```sh
 swift build                 # debug build
 swift test                  # unit tests: geometry, typing guard, touch tracking, device helpers
-swift run TouchDeck --snapshot build/snapshot.png   # render the deck with fake touches (no permissions needed)
+swift run TouchDeck --snapshot build/snapshot.png         # render the deck with fake touches (no permissions needed)
+swift run TouchDeck --snapshot build/snapshot-dev.png --dev   # the same with the Dev pad
 
 # Live logs, including every typing-guard state change
 /usr/bin/log stream --info --predicate 'subsystem == "com.garfield.touchdeck"'
@@ -105,14 +135,14 @@ While the deck is up, the cursor is frozen and mouse moves, clicks, scrolls, and
 | Path | What |
 |---|---|
 | `Sources/CTouch` | C target: MultitouchSupport and DisplayServices declarations, CoreAudio volume helpers. Links `-F/System/Library/PrivateFrameworks`. |
-| `Sources/TouchDeckCore` | Pure logic with no AppKit: the `Control` protocol, the `Panel` model and `NumpadPanel`, `DeckLayout` (trackpad geometry), `TypingGuard` (state machine), `TouchTracker` (fingers → slider/key events), `MurmurStatus` and `MicTarget` (which mic the slider controls). |
-| `Sources/TouchDeck` | The app: event tap, overlay, multitouch bridge, concrete controls, Murmur link, key sender, menu, setup window, permissions, login item, command-line options. |
+| `Sources/TouchDeckCore` | Pure logic with no AppKit: the `Control` protocol, the `Panel` model and `NumpadPanel`, `DeckLayout` (trackpad geometry), `TypingGuard` (state machine), `TouchTracker` (fingers → slider/key events), `MurmurStatus` and `MicTarget` (which mic the slider controls), `CellAction` and `ConfigPanel` (Dev pad file format). |
+| `Sources/TouchDeck` | The app: event tap, overlay, multitouch bridge, concrete controls, Murmur link, panel store and action runner, key sender, menu, setup window, permissions, login item, command-line options. |
 | `Tests/TouchDeckCoreTests` | XCTest for the core. |
-| `Resources/` | `Info.plist` |
+| `Resources/` | `Info.plist`, `TouchDeck.entitlements` (Apple Events, for Safari tabs) |
 | `scripts/` | `install.sh`, `uninstall.sh`, `make-dev-cert.sh` |
 | `probes/` | The original feasibility probes. |
 
-To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`, and optionally `detail`, `canCycle`, `cycle` for the icon-zone button, `isLive` for the red tint) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s.
+To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`, and optionally `detail`, `canCycle`, `cycle` for the icon-zone button, `isLive` for the red tint) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s (each with a `CellAction`: key, safari, url, app or shell) and add it to `PanelStore.panels`. A `ConfigPanel` is built from a text file like the Dev pad's.
 
 ## Feasibility probes
 
