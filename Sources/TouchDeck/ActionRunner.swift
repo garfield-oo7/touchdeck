@@ -55,20 +55,21 @@ enum ActionRunner {
         }
     }
 
+    /// Finds an app by path, bundle id, or name in the usual Applications folders.
+    static func appURL(_ name: String) -> URL? {
+        if name.hasPrefix("/") || name.hasPrefix("~") {
+            return URL(fileURLWithPath: (name as NSString).expandingTildeInPath)
+        }
+        if let byID = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) { return byID }
+        return ["/Applications", "/System/Applications", "/System/Applications/Utilities",
+                NSHomeDirectory() + "/Applications"]
+            .map { URL(fileURLWithPath: "\($0)/\(name).app") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     private static func openApp(_ name: String) {
         let workspace = NSWorkspace.shared
-        let appURL: URL?
-        if name.hasPrefix("/") || name.hasPrefix("~") {
-            appURL = URL(fileURLWithPath: (name as NSString).expandingTildeInPath)
-        } else if let byID = workspace.urlForApplication(withBundleIdentifier: name) {
-            appURL = byID
-        } else {
-            appURL = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
-                      NSHomeDirectory() + "/Applications"]
-                .map { URL(fileURLWithPath: "\($0)/\(name).app") }
-                .first { FileManager.default.fileExists(atPath: $0.path) }
-        }
-        guard let appURL else { return fail("no app named \(name)") }
+        guard let appURL = appURL(name) else { return fail("no app named \(name)") }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         workspace.openApplication(at: appURL, configuration: config) { _, error in

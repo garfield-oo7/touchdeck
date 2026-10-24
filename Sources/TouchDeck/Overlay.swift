@@ -225,20 +225,37 @@ final class DeckView: NSView {
         }
         color.setFill()
         path.fill()
-        if let icon = cell.icon,
-           let image = NSImage(systemSymbolName: icon, accessibilityDescription: cell.label)?
-            .withSymbolConfiguration(.init(pointSize: 20, weight: .medium)) {
-            let tinted = image.tinted(.white.withAlphaComponent(0.92))
-            let s = tinted.size
-            tinted.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))
-            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 14),
-                     font: .systemFont(ofSize: 12, weight: .semibold), alpha: 0.9)
+        if let image = iconImage(for: cell) {
+            let s = image.size
+            image.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 16),
+                     font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
         } else {
             // Short labels (digits) big; longer ones (app names) smaller.
             let size: CGFloat = cell.label.count <= 2 ? 26 : 14
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY),
                      font: .systemFont(ofSize: size, weight: .medium), alpha: 0.95)
         }
+    }
+
+    /// App icons are looked up once per app.
+    private var appIcons: [String: NSImage] = [:]
+
+    /// The cell's icon: the opened app's own icon for `@app`, else a white SF Symbol.
+    private func iconImage(for cell: PanelCell) -> NSImage? {
+        guard let icon = cell.icon else { return nil }
+        if icon == ConfigPanel.appIcon {
+            guard case let .app(name) = cell.action else { return nil }
+            if let cached = appIcons[name] { return cached }
+            guard let url = ActionRunner.appURL(name) else { return nil }
+            let image = NSWorkspace.shared.icon(forFile: url.path)
+            image.size = NSSize(width: 40, height: 40)
+            appIcons[name] = image
+            return image
+        }
+        return NSImage(systemSymbolName: icon, accessibilityDescription: cell.label)?
+            .withSymbolConfiguration(.init(pointSize: 26, weight: .medium))?
+            .tinted(.white.withAlphaComponent(0.92))
     }
 
     private func drawTab(_ index: Int) {

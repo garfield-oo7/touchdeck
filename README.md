@@ -29,31 +29,33 @@ Hold **Control**, or just tap it, and your MacBook trackpad turns into a control
 
 ## Panels: Numpad and Dev pad
 
-The right side has a tab strip at the top: **Numpad** and **Dev**. Tap a tab to switch. TouchDeck remembers the last one.
+The right side has a tab strip at the top: **Dev** (the default) and **Numpad**. Tap a tab to switch. TouchDeck remembers the last one.
 
 The **Dev pad** is a launcher. Lift a finger on a cell to open it, and the deck closes so you land in that app:
 
-| Cell | Opens |
-|---|---|
-| T3 Mac | T3 Code on this Mac, `http://localhost:3773/`, in Safari |
-| T3 Box | T3 Code on the Linux dev box (`lostcase` on Tailscale), `http://100.70.46.2:3773/`, in Safari |
-| T3 App | the T3 Code (Nightly) app |
-| Cursor, Ghostty, Claude, ChatGPT, Safari | those apps |
+| Cell | Icon | Opens |
+|---|---|---|
+| T3 Mac | laptop | T3 Code on this Mac, `http://localhost:3773/`, in Safari |
+| T3 Box | server rack | T3 Code on the Linux dev box (`lostcase` on Tailscale), `http://100.70.46.2:3773/`, in Safari |
+| Cursor | Cursor's app icon | Cursor |
+| Claude | Claude's app icon | Claude |
 
 For Safari cells, if a tab already shows that address (any page under it), TouchDeck switches to that tab instead of opening another. The first time, macOS asks whether TouchDeck may control Safari. If you say no, it just opens a new tab.
 
 ![dev pad snapshot](docs/snapshot-dev.png)
 
-**Edit it:** menu bar → **Edit Dev Pad…** opens `~/Library/Application Support/TouchDeck/DevPad.txt` (created from the default the first time). Changes apply the next time the deck opens. One cell per line, filled 4 per row, up to 16:
+**Edit it:** menu bar → **Edit Dev Pad…** opens `~/Library/Application Support/TouchDeck/DevPad.txt` (created from the default the first time). Changes apply the next time the deck opens. One cell per line, up to 16. The grid adapts to the number of cells: 2 per row for up to 4, 3 for up to 9, else 4.
 
 ```
-# label  | SF Symbol (or -) | action
-T3 Mac   | laptopcomputer   | safari http://localhost:3773/
-Cursor   | cursorarrow.rays | app Cursor
-SSH Box  | terminal.fill    | shell open -na Ghostty --args -e ssh lostcase
+# label  | icon           | action
+T3 Mac   | laptopcomputer | safari http://localhost:3773/
+Cursor   | @app           | app Cursor
+SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
 ```
 
-Actions: `safari URL` (switch to or open a tab), `url URL` (default browser), `app NAME` (app name, bundle id or path), `shell COMMAND` (runs in the background with zsh). Lines that don't parse are skipped and logged. Icons are [SF Symbols](https://developer.apple.com/sf-symbols/) names.
+The icon is an [SF Symbols](https://developer.apple.com/sf-symbols/) name, `@app` for the app's own icon (on `app` cells), or `-` for none.
+
+Actions: `safari URL` (switch to or open a tab), `url URL` (default browser), `app NAME` (app name, bundle id or path), `shell COMMAND` (runs in the background with zsh). Lines that don't parse are skipped and logged.
 
 ## Install
 

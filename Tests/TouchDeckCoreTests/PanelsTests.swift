@@ -13,7 +13,7 @@ final class ConfigPanelTests: XCTestCase {
             Fifth  | - | app Safari
             """)
         XCTAssertEqual(errors, [])
-        XCTAssertEqual(p.columns, 4)
+        XCTAssertEqual(p.columns, 3, "5 cells → 3 per row")
         XCTAssertEqual(p.rows, 2)
         XCTAssertEqual(p.cells.map(\.label), ["T3 Mac", "Cursor", "Box", "Up", "Fifth"])
         XCTAssertEqual(p.cells[0].action, .safari("http://localhost:3773/"))
@@ -21,7 +21,7 @@ final class ConfigPanelTests: XCTestCase {
         XCTAssertNil(p.cells[1].icon, "- means no icon")
         XCTAssertNil(p.cells[2].icon, "empty means no icon")
         XCTAssertEqual(p.cells[3].action, .shell("open -na Ghostty --args -e ssh lostcase"))
-        XCTAssertEqual(p.cells[4].column, 0)
+        XCTAssertEqual(p.cells[4].column, 1)
         XCTAssertEqual(p.cells[4].row, 1)
     }
 
@@ -56,9 +56,18 @@ final class ConfigPanelTests: XCTestCase {
     func testDefaultDevPadParsesCleanly() {
         let (p, errors) = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText)
         XCTAssertEqual(errors, [])
-        XCTAssertEqual(p.cells.count, 8)
-        XCTAssertEqual(p.cells.first?.action, .safari("http://localhost:3773/"))
+        XCTAssertEqual(p.cells.map(\.label), ["T3 Mac", "T3 Box", "Cursor", "Claude"])
+        XCTAssertEqual(p.columns, 2)
+        XCTAssertEqual(p.rows, 2)
+        XCTAssertEqual(p.cells[0].action, .safari("http://localhost:3773/"))
         XCTAssertEqual(p.cells[1].action, .safari("http://100.70.46.2:3773/"))
+        XCTAssertEqual(p.cells[2].action, .app("Cursor"))
+        XCTAssertEqual(p.cells[2].icon, ConfigPanel.appIcon)
+        XCTAssertEqual(p.cells[3].icon, "@app")
+    }
+
+    func testColumnsAdaptToCellCount() {
+        XCTAssertEqual([1, 2, 4, 5, 9, 10, 16].map(ConfigPanel.columns(for:)), [2, 2, 2, 3, 3, 4, 4])
     }
 
     func testOnlyKeyActionsKeepTheDeckOpen() {

@@ -1,25 +1,31 @@
 import AppKit
 import TouchDeckCore
 
-/// The panels on the deck's right side: the numpad and the Dev pad. The Dev pad comes
+/// The panels on the deck's right side: the Dev pad (first, and the default) and the
+/// numpad. The Dev pad comes
 /// from ~/Library/Application Support/TouchDeck/DevPad.txt (bundled default until you
 /// edit it) and is re-read when the file changes.
 final class PanelStore {
     static let folder = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/TouchDeck")
     static let devPadFile = folder.appendingPathComponent("DevPad.txt")
-    private static let selectedKey = "selectedPanel"
+    /// Stored by name so reordering panels doesn't change the selection.
+    private static let selectedKey = "selectedPanelName"
 
     private(set) var panels: [Panel]
     private var devPadModified: Date?
 
     init() {
-        panels = [NumpadPanel(), Self.loadDevPad().panel]
+        panels = [Self.loadDevPad().panel, NumpadPanel()]
+        UserDefaults.standard.removeObject(forKey: "selectedPanel")   // old index-based setting
         devPadModified = Self.modified()
     }
 
     var selectedIndex: Int {
-        get { min(panels.count - 1, max(0, UserDefaults.standard.integer(forKey: Self.selectedKey))) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.selectedKey) }
+        get {
+            let name = UserDefaults.standard.string(forKey: Self.selectedKey) ?? DevPad.name
+            return panels.firstIndex { $0.name == name } ?? 0
+        }
+        set { UserDefaults.standard.set(panels[newValue].name, forKey: Self.selectedKey) }
     }
 
     var selected: Panel { panels[selectedIndex] }
@@ -29,7 +35,7 @@ final class PanelStore {
         let m = Self.modified()
         guard m != devPadModified else { return }
         devPadModified = m
-        panels[1] = Self.loadDevPad().panel
+        panels[0] = Self.loadDevPad().panel
     }
 
     /// Opens the Dev pad file in the default text editor, creating it from the default first.

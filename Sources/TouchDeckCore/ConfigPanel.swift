@@ -6,22 +6,30 @@ import Foundation
 ///     T3 Mac   | laptopcomputer | safari http://localhost:3773/
 ///     Cursor   | -              | app Cursor
 ///
-/// Fields: label, SF Symbol name ("-" for none), action. Actions: `safari URL`,
-/// `url URL`, `app NAME-OR-BUNDLE-ID-OR-PATH`, `shell COMMAND`. Cells fill a grid of
-/// `columns` columns left to right, top to bottom, up to `columns × maxRows` cells.
+/// Fields: label, icon, action. The icon is an SF Symbol name, `@app` for the icon of
+/// the app an `app` cell opens, or "-" for none. Actions: `safari URL`, `url URL`,
+/// `app NAME-OR-BUNDLE-ID-OR-PATH`, `shell COMMAND`. Cells fill the grid left to right,
+/// top to bottom: 2 columns for up to 4 cells, 3 for up to 9, else 4 (max 16).
 public struct ConfigPanel: Panel {
     public let name: String
     public let columns: Int
     public let rows: Int
     public let cells: [PanelCell]
 
-    public static let maxRows = 4
+    public static let maxCells = 16
+    /// Icon value meaning "the icon of the app this cell opens".
+    public static let appIcon = "@app"
+
+    /// Columns for `count` cells: big targets when there are few.
+    public static func columns(for count: Int) -> Int {
+        count <= 4 ? 2 : count <= 9 ? 3 : 4
+    }
 
     /// Parses `text`; `errors` describes lines that were skipped ("line 3: …").
-    public static func parse(name: String, text: String, columns: Int = 4) -> (panel: ConfigPanel, errors: [String]) {
-        var cells: [PanelCell] = []
+    public static func parse(name: String, text: String) -> (panel: ConfigPanel, errors: [String]) {
+        var parsed: [(label: String, icon: String?, action: CellAction)] = []
         var errors: [String] = []
-        let capacity = columns * maxRows
+        let capacity = maxCells
 
         for (i, raw) in text.components(separatedBy: .newlines).enumerated() {
             let line = raw.trimmingCharacters(in: .whitespaces)
@@ -36,13 +44,15 @@ public struct ConfigPanel: Panel {
                 errors.append("line \(i + 1): unknown action \"\(fields[2])\"")
                 continue
             }
-            guard cells.count < capacity else {
+            guard parsed.count < capacity else {
                 errors.append("line \(i + 1): more than \(capacity) cells; ignored")
                 continue
             }
-            let n = cells.count
-            cells.append(PanelCell(fields[0], action: action, icon: fields[1] == "-" || fields[1].isEmpty ? nil : fields[1],
-                                   column: n % columns, row: n / columns))
+            parsed.append((fields[0], fields[1] == "-" || fields[1].isEmpty ? nil : fields[1], action))
+        }
+        let columns = columns(for: parsed.count)
+        let cells = parsed.enumerated().map { n, c in
+            PanelCell(c.label, action: c.action, icon: c.icon, column: n % columns, row: n / columns)
         }
         let rows = max(1, (cells.count + columns - 1) / columns)
         return (ConfigPanel(name: name, columns: columns, rows: rows, cells: cells), errors)
@@ -68,8 +78,10 @@ public enum DevPad {
     public static let name = "Dev"
 
     public static let defaultText = """
-        # TouchDeck Dev pad: one cell per line, filled 4 per row (up to 16).
-        #   label | SF Symbol (or -) | action
+        # TouchDeck Dev pad: one cell per line, up to 16. The grid adapts: 2 per row for
+        # up to 4 cells, 3 for up to 9, else 4.
+        #   label | icon | action
+        # Icon: an SF Symbol name, @app for the app's own icon, or - for none.
         # Actions:
         #   safari URL   open in Safari, or switch to a tab already on that URL
         #   url URL      open in the default browser
@@ -77,17 +89,14 @@ public enum DevPad {
         #   shell CMD    run a shell command in the background
         # Changes apply the next time the deck opens.
 
-        T3 Mac     | laptopcomputer            | safari http://localhost:3773/
-        T3 Box     | server.rack               | safari http://100.70.46.2:3773/
-        T3 App     | macwindow                 | app T3 Code (Nightly)
-        Cursor     | cursorarrow.rays          | app Cursor
-        Ghostty    | terminal                  | app Ghostty
-        Claude     | sparkle                   | app Claude
-        ChatGPT    | bubble.left.and.bubble.right | app ChatGPT
-        Safari     | safari                    | app Safari
+        T3 Mac   | laptopcomputer | safari http://localhost:3773/
+        T3 Box   | server.rack    | safari http://100.70.46.2:3773/
+        Cursor   | @app           | app Cursor
+        Claude   | @app           | app Claude
 
         # More ideas:
-        # SSH Box  | terminal.fill             | shell open -na Ghostty --args -e ssh lostcase
-        # Murmur   | mic                       | app Murmur
+        # SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
+        # T3 App   | @app           | app T3 Code (Nightly)
+        # Murmur   | @app           | app Murmur
         """
 }
