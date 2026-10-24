@@ -2,22 +2,75 @@
 
 Hold **Control** and your MacBook trackpad turns into a control deck. A translucent overlay appears with:
 
-- **Sliders** (left side of the trackpad): brightness, volume, and a third slider (mic input sensitivity to start). Your finger's vertical position sets the value.
-- **Numpad** (right side of the trackpad): tap a cell to type that digit into the frontmost app.
+- **Sliders** (left ~40% of the trackpad): brightness, output volume, and mic input sensitivity. Your finger's vertical position sets the value directly: bottom is 0%, top is 100%.
+- **Numpad** (right side of the trackpad): lift your finger inside a cell to type that key into the frontmost app.
+
+```
+ ☀   🔊   🎤  │  7 8 9 ⌫
+ ▮   ▮   ▮   │  4 5 6 ⌫
+ ▮   ▮   ▮   │  1 2 3 ⏎
+ ▮   ▮   ▮   │  0 0 . ⏎
+```
 
 Let go of Control to dismiss it. The panels are meant to be swapped out, so the numpad is only the first one.
+
+![deck snapshot](docs/snapshot.png)
+
+## Build and run
+
+Requires macOS 14+ and the Swift toolchain (Xcode or Command Line Tools). No Xcode project is needed.
+
+```sh
+make run        # build release, assemble build/TouchDeck.app, ad-hoc sign, (re)launch
+make test       # unit tests for geometry, typing guard, and touch tracking
+make snapshot   # render the deck with fake touches to build/snapshot.png
+make stop       # quit a running copy
+```
+
+TouchDeck lives in the menu bar (slider icon, or a warning triangle while it is waiting for permissions). The menu shows its status, whether each permission is granted, shortcuts to the matching System Settings pages, and Quit.
+
+## Permissions
+
+On first launch TouchDeck asks for:
+
+| Permission | Why |
+|---|---|
+| **Accessibility** | The active event tap that watches Control, lets Ctrl-shortcuts through, and blocks trackpad clicks and scrolls while the deck is up. Also needed to post the numpad keystrokes. |
+| **Input Monitoring** | Reading global key events. MultitouchSupport may need it too on newer macOS. |
+
+Grant both in **System Settings → Privacy & Security**, then quit and relaunch TouchDeck. The app retries the event tap every 2 s, but a relaunch is the reliable path.
+
+> **Ad-hoc rebuilds reset the grants.** `make` signs the app ad-hoc (`codesign --sign -`), and macOS ties TCC grants to the code hash, which changes on every build. After a rebuild, TouchDeck may show as granted in System Settings and still not work. Remove it from both lists with the `−` button, relaunch, and grant again. To keep grants across rebuilds, create a self-signed code-signing certificate in Keychain Access (Certificate Assistant → Create a Certificate…, type *Code Signing*) and build with `make run SIGN_ID="Your Cert Name"`. To reset from the terminal: `tccutil reset Accessibility com.garfield.touchdeck; tccutil reset ListenEvent com.garfield.touchdeck`.
 
 ## Typing guard
 
 The overlay must never get in the way of normal typing:
 
-- It appears only after Control has been held **alone** for about 200 ms.
-- Pressing any other key while Control is held (Ctrl-C, Ctrl-A, …) cancels it, and the shortcut goes through as usual.
-- The overlay never takes focus, so typed digits land in the app you're using.
+- It appears only after Control has been held **alone** for 200 ms.
+- Pressing any other key while Control is held (Ctrl-C, Ctrl-A, …) cancels it or dismisses it, and the shortcut goes through as usual. That hold stays cancelled until Control is released.
+- Control combined with Shift, Option, Command, or Fn is ignored.
+- A click or scroll before the deck appears cancels it, so Ctrl-click still opens context menus. Moving the pointer doesn't cancel it.
+- While secure input is on (password fields), the deck doesn't appear, because the tap can't see key presses then.
+- The overlay is a non-activating, click-through panel that never takes focus, so typed digits land in the app you're using.
+- Synthesized keystrokes have every modifier flag cleared (so the app gets `5`, not Ctrl-5) and are tagged so the event tap ignores them.
 
-## Status
+While the deck is up, the cursor is frozen and mouse moves, clicks, scrolls, and trackpad gestures are swallowed. This applies to every pointing device, not just the trackpad.
 
-Feasibility probes in `probes/` have been checked on macOS 27:
+## Layout of the code
+
+| Path | What |
+|---|---|
+| `Sources/CTouch` | C target: MultitouchSupport and DisplayServices declarations, CoreAudio volume helpers. Links `-F/System/Library/PrivateFrameworks`. |
+| `Sources/TouchDeckCore` | Pure logic with no AppKit: the `Control` protocol, the `Panel` model and `NumpadPanel`, `DeckLayout` (trackpad geometry), `TypingGuard` (state machine), `TouchTracker` (fingers → slider/key events). |
+| `Sources/TouchDeck` | The app: event tap, overlay, multitouch bridge, concrete controls, key sender, menu. |
+| `Tests/TouchDeckCoreTests` | XCTest for the core. |
+| `probes/` | The original feasibility probes. |
+
+To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s.
+
+## Feasibility probes
+
+Checked on macOS 27 (arm64):
 
 | Probe | API | Result |
 |---|---|---|
@@ -28,6 +81,8 @@ Feasibility probes in `probes/` have been checked on macOS 27:
 clang probes/mt.c -o probes/mt -F/System/Library/PrivateFrameworks -framework MultitouchSupport -framework CoreFoundation && ./probes/mt
 ```
 
-## Permissions needed
+## Known limitations
 
-Accessibility and Input Monitoring, for the global Control-key tap and for blocking trackpad events while the overlay is up.
+- Brightness only controls the built-in display.
+- Pointer events from external mice are also blocked while the deck is up.
+- Slider values are read when the deck opens. Changes made elsewhere while it is open aren't shown.
