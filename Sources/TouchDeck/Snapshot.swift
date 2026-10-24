@@ -15,7 +15,7 @@ enum Snapshot {
         // One finger on the volume slider at 70%, one resting on a cell ("5", or "Claude"
         // on the Dev pad), another cell just tapped, Murmur recording from the EarPods mic.
         let touched = panel.cells.firstIndex { $0.label == (devPad ? "Claude" : "5") }!
-        let flashed = panel.cells.firstIndex { $0.label == (devPad ? "T3 Box" : "8") }!
+        let flashed = panel.cells.firstIndex { $0.label == (devPad ? "T3" : "8") }!
         let r = layout.cellRect(panel.cells[touched], in: panel)
         var tracker = TouchTracker(layout: layout, panel: panel)
         _ = tracker.process([

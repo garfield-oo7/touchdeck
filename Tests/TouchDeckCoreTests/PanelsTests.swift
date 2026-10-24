@@ -56,14 +56,47 @@ final class ConfigPanelTests: XCTestCase {
     func testDefaultDevPadParsesCleanly() {
         let (p, errors) = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText)
         XCTAssertEqual(errors, [])
-        XCTAssertEqual(p.cells.map(\.label), ["T3 Mac", "T3 Box", "Cursor", "Claude"])
+        XCTAssertEqual(p.cells.map(\.label), ["T3", "Cursor", "Claude", "Terminal"])
         XCTAssertEqual(p.columns, 2)
         XCTAssertEqual(p.rows, 2)
-        XCTAssertEqual(p.cells[0].action, .safari("http://localhost:3773/"))
-        XCTAssertEqual(p.cells[1].action, .safari("http://100.70.46.2:3773/"))
-        XCTAssertEqual(p.cells[2].action, .app("Cursor"))
-        XCTAssertEqual(p.cells[2].icon, ConfigPanel.appIcon)
-        XCTAssertEqual(p.cells[3].icon, "@app")
+        XCTAssertEqual(p.cells[0].action, .sequence([.safari("http://localhost:3773/"),
+                                                     .safari("http://100.70.46.2:3773/")]))
+        XCTAssertEqual(p.cells[0].icon, "@app:T3 Code (Nightly)")
+        XCTAssertEqual(p.cells[1].action, .app("Cursor"))
+        XCTAssertEqual(p.cells[3].action, .app("Terminal"))
+        XCTAssertEqual(p.cells[3].icon, ConfigPanel.appIcon)
+    }
+
+    func testSemicolonJoinsActions() {
+        XCTAssertEqual(ConfigPanel.parseAction("app Cursor; app Claude ;url http://x/"),
+                       .sequence([.app("Cursor"), .app("Claude"), .url("http://x/")]))
+        XCTAssertEqual(ConfigPanel.parseAction("SAFARI http://a/ ; Safari http://b/"),
+                       .sequence([.safari("http://a/"), .safari("http://b/")]))
+    }
+
+    func testSemicolonsInsideAnActionStay() {
+        XCTAssertEqual(ConfigPanel.parseAction("shell cd /tmp; ls; echo hi"), .shell("cd /tmp; ls; echo hi"))
+        XCTAssertEqual(ConfigPanel.parseAction("url http://x/?a=1;b=2"), .url("http://x/?a=1;b=2"))
+    }
+
+    func testSplitsOnlyBeforeAnActionWithAnArgument() {
+        // A bare action name with nothing after it isn't a new step.
+        XCTAssertEqual(ConfigPanel.parseAction("app Cursor; app"), .app("Cursor; app"))
+        XCTAssertEqual(ConfigPanel.parseAction("app Cursor; app X"), .sequence([.app("Cursor"), .app("X")]))
+    }
+
+    func testSequenceClosesDeckIfAnyStepLaunches() {
+        XCTAssertTrue(CellAction.sequence([.key(KeyStroke(keyCode: 0x24)), .app("X")]).closesDeck)
+        XCTAssertFalse(CellAction.sequence([.key(KeyStroke(keyCode: 0x24))]).closesDeck)
+    }
+
+    func testIconApp() {
+        XCTAssertEqual(ConfigPanel.iconApp("@app", action: .app("Cursor")), "Cursor")
+        XCTAssertEqual(ConfigPanel.iconApp("@app", action: .sequence([.safari("u"), .app("Claude")])), "Claude")
+        XCTAssertNil(ConfigPanel.iconApp("@app", action: .safari("u")), "no app to take the icon from")
+        XCTAssertEqual(ConfigPanel.iconApp("@app:T3 Code (Nightly)", action: .safari("u")), "T3 Code (Nightly)")
+        XCTAssertNil(ConfigPanel.iconApp("@app:", action: .safari("u")))
+        XCTAssertNil(ConfigPanel.iconApp("server.rack", action: .app("X")))
     }
 
     func testColumnsAdaptToCellCount() {

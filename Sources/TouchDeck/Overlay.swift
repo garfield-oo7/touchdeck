@@ -241,11 +241,11 @@ final class DeckView: NSView {
     /// App icons are looked up once per app.
     private var appIcons: [String: NSImage] = [:]
 
-    /// The cell's icon: the opened app's own icon for `@app`, else a white SF Symbol.
+    /// The cell's icon: an app's own icon for `@app` / `@app:NAME`, else a white SF Symbol.
     private func iconImage(for cell: PanelCell) -> NSImage? {
         guard let icon = cell.icon else { return nil }
-        if icon == ConfigPanel.appIcon {
-            guard case let .app(name) = cell.action else { return nil }
+        if icon.hasPrefix(ConfigPanel.appIcon) {
+            guard let name = ConfigPanel.iconApp(icon, action: cell.action) else { return nil }
             if let cached = appIcons[name] { return cached }
             guard let url = ActionRunner.appURL(name) else { return nil }
             let image = NSWorkspace.shared.icon(forFile: url.path)

@@ -20,11 +20,16 @@ public enum CellAction: Equatable {
     case app(String)
     /// Run a shell command (zsh, in the background).
     case shell(String)
+    /// Several actions, one after another (e.g. open two T3 Code tabs).
+    case sequence([CellAction])
 
     /// Launch-type actions close a tapped-open deck; you're off to another app.
     public var closesDeck: Bool {
-        if case .key = self { return false }
-        return true
+        switch self {
+        case .key: return false
+        case let .sequence(actions): return actions.contains { $0.closesDeck }
+        default: return true
+        }
     }
 }
 

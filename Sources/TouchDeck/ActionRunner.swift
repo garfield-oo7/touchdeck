@@ -3,26 +3,33 @@ import TouchDeckCore
 
 /// Carries out a panel cell's action.
 enum ActionRunner {
-    static func run(_ action: CellAction) {
+    /// Runs `action`; `done` is called on the main thread once it has been handed off
+    /// (Safari scripted, app opened), so a sequence runs its steps in order.
+    static func run(_ action: CellAction, done: @escaping () -> Void = {}) {
         switch action {
         case let .key(key):
             KeySender.send(key)
+            done()
         case let .safari(url):
-            openInSafari(url)
+            openInSafari(url, done: done)
         case let .url(string):
-            guard let url = URL(string: string) else { return fail("bad URL \(string)") }
-            NSWorkspace.shared.open(url)
+            if let url = URL(string: string) { NSWorkspace.shared.open(url) } else { fail("bad URL \(string)") }
+            done()
         case let .app(name):
-            openApp(name)
+            openApp(name, done: done)
         case let .shell(command):
-            launch("/bin/zsh", ["-lc", command])
+            launch("/bin/zsh", ["-lc", command])   // don't wait for long-running commands
+            done()
+        case let .sequence(actions):
+            guard let first = actions.first else { return done() }
+            run(first) { run(.sequence(Array(actions.dropFirst())), done: done) }
         }
     }
 
     /// Switches to a Safari tab whose URL starts with `url`, or opens it in a new tab.
     /// Runs osascript in the background so the event tap (on the main thread) never
     /// waits on Safari. The first use asks for permission to control Safari.
-    private static func openInSafari(_ url: String) {
+    private static func openInSafari(_ url: String, done: @escaping () -> Void) {
         let script = """
             on run argv
                 set target to item 1 of argv
@@ -47,6 +54,7 @@ enum ActionRunner {
             end run
             """
         launch("/usr/bin/osascript", ["-e", script, url]) { status in
+            defer { done() }
             guard status != 0, let u = URL(string: url),
                   let safari = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari") else { return }
             // No permission to control Safari (or it failed): just open the URL there.
@@ -67,13 +75,19 @@ enum ActionRunner {
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    private static func openApp(_ name: String) {
+    private static func openApp(_ name: String, done: @escaping () -> Void) {
         let workspace = NSWorkspace.shared
-        guard let appURL = appURL(name) else { return fail("no app named \(name)") }
+        guard let appURL = appURL(name) else {
+            fail("no app named \(name)")
+            return done()
+        }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         workspace.openApplication(at: appURL, configuration: config) { _, error in
-            if let error { fail("couldn't open \(name): \(error.localizedDescription)") }
+            DispatchQueue.main.async {
+                if let error { fail("couldn't open \(name): \(error.localizedDescription)") }
+                done()
+            }
         }
     }
 
@@ -88,7 +102,10 @@ enum ActionRunner {
             if status != 0 { Log.app.notice("\(tool, privacy: .public) exited \(status)") }
             DispatchQueue.main.async { done?(status) }
         }
-        do { try p.run() } catch { fail("couldn't run \(tool): \(error.localizedDescription)") }
+        do { try p.run() } catch {
+            fail("couldn't run \(tool): \(error.localizedDescription)")
+            done?(-1)
+        }
     }
 
     private static func fail(_ message: String) {

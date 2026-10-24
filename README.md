@@ -35,12 +35,12 @@ The **Dev pad** is a launcher. Lift a finger on a cell to open it, and the deck 
 
 | Cell | Icon | Opens |
 |---|---|---|
-| T3 Mac | laptop | T3 Code on this Mac, `http://localhost:3773/`, in Safari |
-| T3 Box | server rack | T3 Code on the Linux dev box (`lostcase` on Tailscale), `http://100.70.46.2:3773/`, in Safari |
+| T3 | T3 Code's app icon | both T3 Code instances in Safari: this Mac (`http://localhost:3773/`), then the Linux dev box (`lostcase` on Tailscale, `http://100.70.46.2:3773/`) |
 | Cursor | Cursor's app icon | Cursor |
 | Claude | Claude's app icon | Claude |
+| Terminal | Terminal's app icon | Terminal |
 
-For Safari cells, if a tab already shows that address (any page under it), TouchDeck switches to that tab instead of opening another. The first time, macOS asks whether TouchDeck may control Safari. If you say no, it just opens a new tab.
+For Safari steps, if a tab already shows that address (any page under it), TouchDeck switches to that tab instead of opening another. The first time, macOS asks whether TouchDeck may control Safari. If you say no, it just opens a new tab.
 
 ![dev pad snapshot](docs/snapshot-dev.png)
 
@@ -48,14 +48,14 @@ For Safari cells, if a tab already shows that address (any page under it), Touch
 
 ```
 # label  | icon           | action
-T3 Mac   | laptopcomputer | safari http://localhost:3773/
+T3       | @app:T3 Code (Nightly) | safari http://localhost:3773/ ; safari http://100.70.46.2:3773/
 Cursor   | @app           | app Cursor
 SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
 ```
 
-The icon is an [SF Symbols](https://developer.apple.com/sf-symbols/) name, `@app` for the app's own icon (on `app` cells), or `-` for none.
+The icon is an [SF Symbols](https://developer.apple.com/sf-symbols/) name, `@app` for the icon of the app the cell opens, `@app:NAME` for another app's icon, or `-` for none.
 
-Actions: `safari URL` (switch to or open a tab), `url URL` (default browser), `app NAME` (app name, bundle id or path), `shell COMMAND` (runs in the background with zsh). Lines that don't parse are skipped and logged.
+Actions: `safari URL` (switch to or open a tab), `url URL` (default browser), `app NAME` (app name, bundle id or path), `shell COMMAND` (runs in the background with zsh). Join several with `;` to run them in order, as the T3 cell does. A `;` only splits where an action name and its argument follow, so semicolons inside a URL or shell command are kept. Lines that don't parse are skipped and logged.
 
 ## Install
 
