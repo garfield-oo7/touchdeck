@@ -1,0 +1,201 @@
+import AppKit
+import TouchDeckCore
+
+/// What the deck view draws. Plain data so the snapshot mode can fake it.
+struct DeckState {
+    struct Slider {
+        var name: String
+        var icon: String
+        var value: Double?
+    }
+    var sliders: [Slider] = []
+    var highlightedCells: Set<Int> = []
+    var flashedCells: Set<Int> = []
+    var touches: [Point] = []
+}
+
+/// Borderless, non-activating, click-through panel. It must never take focus, so typed
+/// digits land in whatever app is frontmost.
+final class OverlayPanel: NSPanel {
+    let deckView: DeckView
+
+    init(layout: DeckLayout, panel: Panel) {
+        deckView = DeckView(layout: layout, panel: panel)
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = true
+        hidesOnDeactivate = false
+        ignoresMouseEvents = true
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.overlayWindow)))
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        animationBehavior = .none
+
+        let glass = NSVisualEffectView(frame: NSRect(origin: .zero, size: frame.size))
+        glass.material = .hudWindow
+        glass.blendingMode = .behindWindow
+        glass.state = .active
+        glass.wantsLayer = true
+        glass.layer?.cornerRadius = 28
+        glass.layer?.cornerCurve = .continuous
+        glass.layer?.masksToBounds = true
+        glass.autoresizingMask = [.width, .height]
+        deckView.frame = glass.bounds
+        deckView.autoresizingMask = [.width, .height]
+        glass.addSubview(deckView)
+        contentView = glass
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    /// Bumped on every present, so a fade-out that finishes after a quick re-show
+    /// doesn't order the panel out.
+    private var generation = 0
+
+    func present() {
+        generation += 1
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        if let f = screen?.visibleFrame {
+            setFrameOrigin(NSPoint(x: f.midX - frame.width / 2, y: f.midY - frame.height / 2))
+        }
+        alphaValue = 0
+        orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.12
+            animator().alphaValue = 1
+        }
+    }
+
+    func dismiss() {
+        let gen = generation
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.1
+            animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            guard let self, self.generation == gen else { return }
+            self.orderOut(nil)
+        })
+    }
+}
+
+/// Draws the deck in trackpad coordinates: the view is the trackpad, so a finger at
+/// (x, y) on the pad is at the same relative spot in the view.
+final class DeckView: NSView {
+    let layout: DeckLayout
+    let panel: Panel
+    var state = DeckState() { didSet { needsDisplay = true } }
+    /// Fill the background (for snapshots, where there is no glass behind the view).
+    var drawsBackdrop = false
+
+    private let inset: CGFloat = 22
+
+    init(layout: DeckLayout, panel: Panel) {
+        self.layout = layout
+        self.panel = panel
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private var pad: NSRect { bounds.insetBy(dx: inset, dy: inset) }
+
+    private func viewRect(_ r: Rect) -> NSRect {
+        NSRect(x: pad.minX + r.x * pad.width, y: pad.minY + r.y * pad.height,
+               width: r.width * pad.width, height: r.height * pad.height)
+    }
+
+    private func viewPoint(_ p: Point) -> NSPoint {
+        NSPoint(x: pad.minX + p.x * pad.width, y: pad.minY + p.y * pad.height)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if drawsBackdrop {
+            NSColor(white: 0.12, alpha: 1).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 28, yRadius: 28).fill()
+        }
+        for i in 0..<layout.sliderCount { drawSlider(i) }
+        for (i, cell) in panel.cells.enumerated() { drawCell(cell, index: i) }
+        for t in state.touches {
+            let c = viewPoint(t)
+            NSColor.white.withAlphaComponent(0.55).setFill()
+            NSBezierPath(ovalIn: NSRect(x: c.x - 9, y: c.y - 9, width: 18, height: 18)).fill()
+        }
+    }
+
+    private func drawSlider(_ index: Int) {
+        let slider = index < state.sliders.count ? state.sliders[index] : nil
+        let column = viewRect(layout.sliderRect(index))
+        let width = min(column.width * 0.62, 64)
+        // The track spans exactly the 0...1 range of the mapping, so the top of the fill
+        // sits under the finger. Icon and percent go in the dead zones above and below.
+        let bottom = pad.minY + layout.sliderY(value: 0) * pad.height
+        let top = pad.minY + layout.sliderY(value: 1) * pad.height
+        let track = NSRect(x: column.midX - width / 2, y: bottom, width: width, height: top - bottom)
+        let radius: CGFloat = 16
+
+        NSColor.white.withAlphaComponent(0.10).setFill()
+        NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
+
+        if let value = slider?.value {
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).addClip()
+            var fill = track
+            fill.size.height = track.height * CGFloat(min(1, max(0, value)))
+            NSColor.white.withAlphaComponent(0.85).setFill()
+            fill.fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+
+        let text = slider?.value.map { "\(Int(($0 * 100).rounded()))%" } ?? "—"
+        drawText(text, centeredAt: NSPoint(x: column.midX, y: (top + pad.maxY) / 2 + 2),
+                 font: .monospacedDigitSystemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
+
+        if let icon = slider?.icon,
+           let image = NSImage(systemSymbolName: icon, accessibilityDescription: slider?.name)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold)) {
+            let tinted = image.tinted(.white.withAlphaComponent(slider?.value == nil ? 0.35 : 0.9))
+            let s = tinted.size
+            let center = NSPoint(x: column.midX, y: (pad.minY + bottom) / 2 - 2)
+            tinted.draw(in: NSRect(x: center.x - s.width / 2, y: center.y - s.height / 2, width: s.width, height: s.height))
+        }
+    }
+
+    private func drawCell(_ cell: PanelCell, index: Int) {
+        let r = viewRect(layout.cellRect(cell, in: panel)).insetBy(dx: 5, dy: 5)
+        let path = NSBezierPath(roundedRect: r, xRadius: 14, yRadius: 14)
+        let color: NSColor
+        if state.flashedCells.contains(index) {
+            color = NSColor.controlAccentColor.withAlphaComponent(0.85)
+        } else if state.highlightedCells.contains(index) {
+            color = NSColor.white.withAlphaComponent(0.38)
+        } else {
+            color = NSColor.white.withAlphaComponent(0.08)
+        }
+        color.setFill()
+        path.fill()
+        drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY),
+                 font: .systemFont(ofSize: 26, weight: .medium), alpha: 0.95)
+    }
+
+    private func drawText(_ s: String, centeredAt p: NSPoint, font: NSFont, alpha: CGFloat) {
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white.withAlphaComponent(alpha)]
+        let size = (s as NSString).size(withAttributes: attrs)
+        (s as NSString).draw(at: NSPoint(x: p.x - size.width / 2, y: p.y - size.height / 2), withAttributes: attrs)
+    }
+}
+
+private extension NSImage {
+    func tinted(_ color: NSColor) -> NSImage {
+        NSImage(size: size, flipped: false) { rect in
+            self.draw(in: rect)
+            color.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+    }
+}

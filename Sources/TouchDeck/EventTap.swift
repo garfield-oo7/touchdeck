@@ -1,0 +1,111 @@
+import Carbon.HIToolbox
+import CoreGraphics
+import Foundation
+import TouchDeckCore
+
+/// Active CGEventTap that feeds the typing guard and swallows pointer events while the
+/// deck is up.
+final class EventTap {
+    var onShow: () -> Void = {}
+    var onHide: () -> Void = {}
+
+    private(set) var guardMachine = TypingGuard(holdDelay: 0.2)
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+
+    var isRunning: Bool { tap != nil }
+
+    private static let pointerTypes: [CGEventType] = [
+        .mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged,
+        .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+        .otherMouseDown, .otherMouseUp, .otherMouseDragged, .scrollWheel,
+    ]
+    /// NSEvent gesture types (gesture, magnify, swipe, rotate, begin/end, smart magnify,
+    /// pressure); CGEventType has no names for them.
+    private static let gestureTypes: [UInt32] = [29, 30, 31, 18, 19, 20, 32, 34]
+
+    /// Creates the tap on the main run loop. Fails (returns false) until the app has
+    /// Accessibility permission.
+    func start() -> Bool {
+        if tap != nil { return true }
+        var mask: CGEventMask = 0
+        for t in [CGEventType.keyDown, .flagsChanged] + Self.pointerTypes { mask |= 1 << CGEventMask(t.rawValue) }
+        for t in Self.gestureTypes { mask |= 1 << CGEventMask(t) }
+
+        let callback: CGEventTapCallBack = { _, type, event, refcon in
+            let me = Unmanaged<EventTap>.fromOpaque(refcon!).takeUnretainedValue()
+            return me.handle(type: type, event: event)
+        }
+        guard let port = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                           eventsOfInterest: mask, callback: callback,
+                                           userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
+            return false
+        }
+        tap = port
+        source = CFMachPortCreateRunLoopSource(nil, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+        return true
+    }
+
+    private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        let pass = Unmanaged.passUnretained(event)
+
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            // We may have missed a Control-up while disabled.
+            let (control, others) = Self.modifiers(CGEventSource.flagsState(.combinedSessionState))
+            apply(guardMachine.handle(.resync(control: control, others: others), at: now()))
+            NSLog("touchdeck: event tap re-enabled (\(type == .tapDisabledByTimeout ? "timeout" : "user input"))")
+            return pass
+        }
+        // Our own synthesized keystrokes go straight through.
+        if event.getIntegerValueField(.eventSourceUserData) == KeySender.syntheticTag { return pass }
+
+        let input: TypingGuard.Input
+        switch type {
+        case .flagsChanged:
+            let (control, others) = Self.modifiers(event.flags)
+            input = .flags(control: control, others: others)
+        case .keyDown:
+            input = .keyDown
+        case .mouseMoved:
+            input = .mouseMove
+        default:
+            // Gestures arrive just from resting fingers on the trackpad, so they must not
+            // cancel a pending hold; only real clicks and scrolls do.
+            input = Self.gestureTypes.contains(type.rawValue) ? .mouseMove : .mouseButtonOrScroll
+        }
+        let out = guardMachine.handle(input, at: now())
+        apply(out)
+        return out.swallow ? nil : pass
+    }
+
+    private func apply(_ out: TypingGuard.Output) {
+        switch out.effect {
+        case .none:
+            break
+        case let .scheduleTimer(at):
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, at - now())) { [weak self] in
+                self?.timerFired()
+            }
+        case .show:
+            DispatchQueue.main.async { [weak self] in self?.onShow() }
+        case .hide:
+            DispatchQueue.main.async { [weak self] in self?.onHide() }
+        }
+    }
+
+    private func timerFired() {
+        // With secure input on (password fields) the tap can't see key presses, so the
+        // guard would be blind to Ctrl-shortcuts. Don't show the deck then.
+        apply(guardMachine.handle(.timer(blocked: IsSecureEventInputEnabled()), at: now()))
+    }
+
+    private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    static func modifiers(_ flags: CGEventFlags) -> (control: Bool, others: Bool) {
+        let others: CGEventFlags = [.maskShift, .maskAlternate, .maskCommand, .maskSecondaryFn]
+        return (flags.contains(.maskControl), !flags.intersection(others).isEmpty)
+    }
+}
