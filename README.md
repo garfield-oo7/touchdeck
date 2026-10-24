@@ -14,7 +14,6 @@ Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a gl
 - **Controls:**
   - Slide a finger up or down a column to set brightness, volume or mic level.
   - **Switch mic** and **Switch speakers** move to the next mic or output, and show which one is next. Tapping the device name under a slider does the same. iPhone (Continuity) mics and virtual devices are skipped; the menu bar lists them all.
-  - The cards show which mic the slider controls and what Murmur is doing.
 - **Dev:** tap **T3** to open T3 Code on the Mac and on the dev box in Safari, or tap **Cursor**, **Claude** or **Terminal** to open that app. The deck closes afterwards.
 - **Numpad:** lift your finger on a key to type it. Rest on **⌫** to keep deleting.
 
@@ -50,7 +49,7 @@ SSH Box  | terminal.fill          | shell open -na Ghostty --args -e ssh lostcas
 
 ## Murmur
 
-If [Murmur](https://github.com/garfield-oo7/murmur) is running, the mic slider controls the mic Murmur records from, which isn't always the system input. The icon turns red while Murmur listens. TouchDeck never changes a mic level unless you drag the slider or tap **Reset mic to 52%**.
+If [Murmur](https://github.com/garfield-oo7/murmur) is running, the mic slider controls the mic Murmur records from, which isn't always the system input. The icon turns red while Murmur listens. TouchDeck never changes a mic level unless you drag the slider or choose **Microphone → Reset Slider Mic to 52%** in the menu bar.
 
 ## Development
 

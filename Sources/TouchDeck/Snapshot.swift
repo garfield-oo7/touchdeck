@@ -30,10 +30,6 @@ enum Snapshot {
             samples.append(TouchSample(id: 2, x: r.x + r.width / 2, y: r.y + r.height / 2, state: 4))
         }
         _ = tracker.process(samples)
-        let micUID = "AppleUSBAudioEngine:EarPods:2"
-        let earpods = AudioDeviceInfo(id: 1, uid: micUID, name: "EarPods Microphone")
-        let murmur = MurmurStatus(state: .listening, microphoneName: earpods.name, microphoneUID: micUID,
-                                  microphoneSetting: "auto")
         view.state = DeckState(
             sliders: [
                 .init(name: "Brightness", icon: "sun.max.fill", value: 0.45),
@@ -45,9 +41,6 @@ enum Snapshot {
             hint: "Tap ⌃ to close",
             tabs: screens.map(\.0),
             selectedTab: selected,
-            cards: deviceCards(mic: MicTarget(device: earpods, source: .murmur), murmur: murmur,
-                               systemInput: AudioDeviceInfo(id: 2, uid: "BuiltInMicrophoneDevice",
-                                                            name: "MacBook Pro Microphone")),
             cellDetails: [0: "MacBook → EarPods", 1: "EarPods → MacBook"])
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }

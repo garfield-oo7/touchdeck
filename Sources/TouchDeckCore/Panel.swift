@@ -41,8 +41,6 @@ public enum DeckCommand: Equatable {
     case nextInput
     /// "Switch speakers": the system output moves to the next device.
     case nextOutput
-    /// Set the mic slider's device to `defaultMicSensitivity`.
-    case resetMic
 }
 
 /// A cell in a panel grid. Rows count from the top (row 0 is the top row).
@@ -131,20 +129,18 @@ public struct NumpadPanel: Panel {
     }
 }
 
-/// The Controls screen's buttons, under the device cards:
+/// The Controls screen's buttons, beside the sliders:
 /// ```
-/// Switch mic   Switch speakers
-/// Reset mic to 52%
+/// Switch mic
+/// Switch speakers
 /// ```
 public struct ControlsPanel: Panel {
     public let name = "Controls"
-    public let columns = 2
+    public let columns = 1
     public let rows = 2
     public let cells: [PanelCell] = [
         PanelCell("Switch mic", action: .command(.nextInput), column: 0, row: 0),
-        PanelCell("Switch speakers", action: .command(.nextOutput), column: 1, row: 0),
-        PanelCell("Reset mic to \(Int((defaultMicSensitivity * 100).rounded()))%", action: .command(.resetMic),
-                  column: 0, row: 1, columnSpan: 2),
+        PanelCell("Switch speakers", action: .command(.nextOutput), column: 0, row: 1),
     ]
 
     public init() {}

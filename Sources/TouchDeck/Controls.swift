@@ -106,7 +106,6 @@ final class MicControl: Control {
     let name = "Mic"
     let icon = "mic.fill"
     private let murmur: MurmurLink
-    var murmurStatus: MurmurStatus? { murmur.status }
     /// Resolved once per change (deck shown, Murmur update, device switch) rather than on
     /// every slider write.
     private(set) var target = MicTarget(device: nil, source: .systemDefault)

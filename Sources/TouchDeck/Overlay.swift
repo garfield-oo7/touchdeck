@@ -28,8 +28,7 @@ struct DeckState {
     var tabs: [String] = []
     var selectedTab = 0
     var pressedTabs: Set<Int> = []
-    /// Controls screen: device cards, and a second line on some cells (switch previews).
-    var cards: [DeviceCard] = []
+    /// Controls screen: a second line on its buttons (which device is next).
     var cellDetails: [Int: String] = [:]
 }
 
@@ -158,7 +157,6 @@ final class DeckView: NSView {
         for i in 0..<layout.sliderCount { drawSlider(i) }
         if state.tabs.count > 1 { for i in state.tabs.indices { drawTab(i) } }
         for (i, cell) in panel.cells.enumerated() { drawCell(cell, index: i) }
-        if let info = layout.infoArea { drawCards(in: viewRect(info)) }
         if let hint = state.hint {
             drawText(hint, centeredAt: NSPoint(x: bounds.midX, y: bounds.maxY - inset / 2 - 1),
                      font: .systemFont(ofSize: 10, weight: .medium), alpha: 0.6)
@@ -253,56 +251,17 @@ final class DeckView: NSView {
             image.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 16),
                      font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
-        } else if layout.infoArea != nil, let detail = state.cellDetails[index] {   // Controls buttons only
-            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY + 7),
-                     font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.95)
-            drawText(detail, centeredAt: NSPoint(x: r.midX, y: r.midY - 9),
-                     font: .systemFont(ofSize: 10, weight: .medium), alpha: 0.6)
+        } else if layout.sliderCount > 0, let detail = state.cellDetails[index] {   // Controls buttons only
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY + 9),
+                     font: .systemFont(ofSize: 16, weight: .semibold), alpha: 0.95)
+            drawText(detail, centeredAt: NSPoint(x: r.midX, y: r.midY - 12),
+                     font: .systemFont(ofSize: 12, weight: .medium), alpha: 0.6)
         } else {
             // Short labels (digits) big; longer ones (app names, buttons) smaller.
             let size: CGFloat = cell.label.count <= 2 ? 26 : 13
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY),
                      font: .systemFont(ofSize: size, weight: cell.label.count <= 2 ? .medium : .semibold), alpha: 0.95)
         }
-    }
-
-    /// Controls screen: the device cards, stacked from the top of `area`.
-    private func drawCards(in area: NSRect) {
-        guard !state.cards.isEmpty else { return }
-        let gap: CGFloat = 8
-        let h = min(64, (area.height - gap * CGFloat(state.cards.count - 1)) / CGFloat(state.cards.count))
-        var top = area.maxY
-        for card in state.cards {
-            let r = NSRect(x: area.minX + 5, y: top - h, width: area.width - 10, height: h)
-            NSColor.white.withAlphaComponent(0.08).setFill()
-            NSBezierPath(roundedRect: r, xRadius: 12, yRadius: 12).fill()
-            let x = r.minX + 10, w = r.width - 20
-            drawLine(card.title.uppercased(), at: NSPoint(x: x, y: r.maxY - 18), width: w,
-                     font: .systemFont(ofSize: 9, weight: .semibold), alpha: 0.5)
-            var value = NSAttributedString(string: card.value, attributes: [
-                .font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.white])
-            if let badge = card.badge {
-                let m = NSMutableAttributedString(attributedString: value)
-                m.append(NSAttributedString(string: "  ● \(badge)", attributes: [
-                    .font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: NSColor.systemRed]))
-                value = m
-            }
-            value.draw(with: NSRect(x: x, y: r.maxY - 36, width: w, height: 18),
-                       options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-            if let note = card.note {
-                drawLine(note, at: NSPoint(x: x, y: r.maxY - 52), width: w,
-                         font: .systemFont(ofSize: 10, weight: .regular), alpha: 0.65)
-            }
-            top -= h + gap
-        }
-    }
-
-    /// One left-aligned line, truncated to `width`; `origin` is its bottom-left.
-    private func drawLine(_ s: String, at origin: NSPoint, width: CGFloat, font: NSFont, alpha: CGFloat) {
-        let para = NSMutableParagraphStyle()
-        para.lineBreakMode = .byTruncatingTail
-        (s as NSString).draw(in: NSRect(x: origin.x, y: origin.y, width: width, height: font.pointSize + 5), withAttributes: [
-            .font: font, .foregroundColor: NSColor.white.withAlphaComponent(alpha), .paragraphStyle: para])
     }
 
     /// App icons are looked up once per app.

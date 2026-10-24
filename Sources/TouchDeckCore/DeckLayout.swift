@@ -27,8 +27,6 @@ public struct DeckLayout: Equatable {
     /// The strip of screen names, split into `tabCount` equal tabs; nil for none.
     public var tabArea: Rect?
     public var tabCount: Int
-    /// Display-only area (the Controls screen's device cards); never a touch target.
-    public var infoArea: Rect?
 
     public init(sliderCount: Int = 3,
                 sliderArea: Rect = Rect(x: 0, y: 0, width: 0.42, height: 1),
@@ -36,8 +34,7 @@ public struct DeckLayout: Equatable {
                 sliderTopMargin: Double = 0.08,
                 sliderBottomMargin: Double = 0.16,
                 tabArea: Rect? = nil,
-                tabCount: Int = 0,
-                infoArea: Rect? = nil) {
+                tabCount: Int = 0) {
         self.sliderCount = sliderCount
         self.sliderArea = sliderArea
         self.panelArea = panelArea
@@ -45,7 +42,6 @@ public struct DeckLayout: Equatable {
         self.sliderBottomMargin = sliderBottomMargin
         self.tabArea = tabArea
         self.tabCount = tabCount
-        self.infoArea = infoArea
     }
 
     /// Height of the screen strip across the top of every screen.
@@ -54,17 +50,16 @@ public struct DeckLayout: Equatable {
         Rect(x: 0, y: 1 - stripHeight, width: 1, height: stripHeight)
     }
 
-    /// Controls screen: three sliders on the left, device cards top right, and a small
-    /// button grid (the Controls panel) bottom right.
+    /// Controls screen: three sliders on the left, the Switch mic / Switch speakers
+    /// buttons (the Controls panel) on the right.
     public static func controlsScreen(tabCount: Int) -> DeckLayout {
         let below = 1 - stripHeight
         return DeckLayout(sliderCount: 3,
                           sliderArea: Rect(x: 0, y: 0, width: 0.56, height: below),
-                          panelArea: Rect(x: 0.6, y: 0, width: 0.4, height: 0.34),
+                          panelArea: Rect(x: 0.6, y: 0, width: 0.4, height: below),
                           sliderTopMargin: 0.07,
                           sliderBottomMargin: 0.16,
-                          tabArea: strip(tabCount), tabCount: tabCount,
-                          infoArea: Rect(x: 0.6, y: 0.36, width: 0.4, height: below - 0.36))
+                          tabArea: strip(tabCount), tabCount: tabCount)
     }
 
     /// A panel screen (Dev, Numpad): the grid fills everything below the strip.
@@ -86,7 +81,7 @@ public struct DeckLayout: Equatable {
         return Rect(x: sliderArea.x + Double(index) * w, y: sliderArea.y, width: w, height: sliderArea.height)
     }
 
-    /// Which part of the deck a point falls in, or nil for gaps and display-only areas.
+    /// Which part of the deck a point falls in, or nil for the gaps between them.
     public func region(at p: Point) -> Region? {
         if let strip = tabArea, tabCount > 0, strip.contains(p) {
             let w = strip.width / Double(tabCount)

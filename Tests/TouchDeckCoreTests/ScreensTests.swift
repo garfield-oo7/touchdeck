@@ -18,7 +18,8 @@ final class ScreenLayoutTests: XCTestCase {
         XCTAssertEqual(controls.region(at: Point(x: 0.1, y: 0.5)), .slider(0))
         XCTAssertEqual(controls.region(at: Point(x: 0.5, y: 0.5)), .slider(2))
         XCTAssertEqual(controls.region(at: Point(x: 0.3, y: 0.05)), .sliderButton(1))
-        XCTAssertNil(controls.region(at: Point(x: 0.8, y: 0.6)), "device cards are display-only")
+        XCTAssertNil(controls.region(at: Point(x: 0.58, y: 0.5)), "gap between sliders and buttons")
+        XCTAssertEqual(controls.region(at: Point(x: 0.8, y: 0.6)), .panel)
         XCTAssertEqual(controls.region(at: Point(x: 0.8, y: 0.2)), .panel)
         XCTAssertEqual(controls.sliderValue(y: controls.sliderY(value: 0.52)), 0.52, accuracy: 1e-9)
         XCTAssertLessThanOrEqual(controls.sliderY(value: 1), controls.sliderArea.maxY)
@@ -27,10 +28,11 @@ final class ScreenLayoutTests: XCTestCase {
     func testControlsButtons() {
         let p = ControlsPanel()
         func label(_ x: Double, _ y: Double) -> String? { controls.cellIndex(at: Point(x: x, y: y), in: p).map { p.cells[$0].label } }
-        XCTAssertEqual(label(0.65, 0.30), "Switch mic")
-        XCTAssertEqual(label(0.95, 0.30), "Switch speakers")
-        XCTAssertEqual(label(0.80, 0.05), "Reset mic to 52%")
-        XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.nextOutput), .command(.resetMic)])
+        XCTAssertEqual(label(0.65, 0.80), "Switch mic")
+        XCTAssertEqual(label(0.95, 0.50), "Switch mic", "top half of the right column")
+        XCTAssertEqual(label(0.65, 0.40), "Switch speakers")
+        XCTAssertEqual(label(0.95, 0.02), "Switch speakers")
+        XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.nextOutput)])
         XCTAssertFalse(CellAction.command(.nextInput).closesDeck, "buttons keep the deck open")
     }
 
@@ -118,43 +120,9 @@ final class SwipeTests: XCTestCase {
     }
 }
 
-final class DeviceCardTests: XCTestCase {
-    let earpods = AudioDeviceInfo(id: 95, uid: "ep", name: "EarPods Microphone")
-    let macbook = AudioDeviceInfo(id: 81, uid: "BuiltInMicrophoneDevice", name: "MacBook Pro Microphone")
-
-    func testMurmurOnItsOwnMic() {
-        let murmur = MurmurStatus(state: .listening, microphoneName: "", microphoneUID: "ep", microphoneSetting: "auto")
-        let cards = deviceCards(mic: MicTarget(device: earpods, source: .murmur), murmur: murmur, systemInput: macbook)
-        XCTAssertEqual(cards, [
-            DeviceCard(title: "Mic slider controls", value: "EarPods Microphone", badge: "listening",
-                       note: "Murmur's mic · Murmur setting: Automatic"),
-            DeviceCard(title: "System input", value: "MacBook Pro Microphone",
-                       note: "Switching it won't move Murmur off EarPods"),
-        ])
-    }
-
-    func testMurmurFollowingSystemInput() {
-        let murmur = MurmurStatus(state: .idle, microphoneName: "", microphoneUID: "BuiltInMicrophoneDevice",
-                                  microphoneSetting: "system")
-        let cards = deviceCards(mic: MicTarget(device: macbook, source: .murmur), murmur: murmur, systemInput: macbook)
-        XCTAssertNil(cards[0].badge)
-        XCTAssertEqual(cards[0].note, "Murmur's mic · Murmur setting: System default")
-        XCTAssertEqual(cards[1].note, "Murmur follows this one")
-    }
-
-    func testWithoutMurmur() {
-        let cards = deviceCards(mic: MicTarget(device: macbook, source: .systemDefault), murmur: nil, systemInput: macbook)
-        XCTAssertEqual(cards[0].note, "System input · Murmur isn't running")
-        XCTAssertNil(cards[1].note)
-    }
-
-    func testSettingNames() {
-        XCTAssertEqual(["auto", "builtin", "system", "Some-UID"].map(murmurSettingName),
-                       ["Automatic", "Built-in", "System default", "a chosen mic"])
-    }
-
+final class SwitchPreviewTests: XCTestCase {
     func testSwitchPreview() {
-        XCTAssertEqual(switchPreview(current: "MacBook Pro Microphone", next: "Ipone (13) Microphone"), "MacBook → Ipone (13)")
+        XCTAssertEqual(switchPreview(current: "MacBook Pro Microphone", next: "EarPods Microphone"), "MacBook → EarPods")
         XCTAssertEqual(switchPreview(current: nil, next: "EarPods"), "→ EarPods")
         XCTAssertEqual(switchPreview(current: "EarPods", next: "EarPods"), "→ EarPods")
         XCTAssertNil(switchPreview(current: "EarPods", next: nil))

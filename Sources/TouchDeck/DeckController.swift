@@ -171,8 +171,6 @@ final class DeckController {
             cycle(micIndex)
         case .nextOutput:
             if let i = controls.firstIndex(where: { $0 === output }) { cycle(i) }
-        case .resetMic:
-            resetMicSensitivity()
         }
     }
 
@@ -188,10 +186,9 @@ final class DeckController {
         .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, canCycle: c.canCycle, live: c.isLive)
     }
 
-    /// The Controls screen's device cards and the previews on its buttons.
+    /// The previews on the Controls screen's buttons: which device each switches to.
     private func refreshDeviceInfo() {
         let system = AudioDevice.current(input: true)
-        state.cards = deviceCards(mic: mic.target, murmur: mic.murmurStatus, systemInput: system?.info)
         let nextInput = nextItem(after: system, in: AudioDevice.all(input: true))
         let currentOutput = AudioDevice.current(input: false)
         let nextOutput = nextItem(after: currentOutput, in: AudioDevice.all(input: false))
@@ -237,7 +234,7 @@ final class DeckController {
         }
     }
 
-    /// Sets the mic's input volume to the default sensitivity (an explicit user action).
+    /// Menu: sets the mic's input volume to the default sensitivity (an explicit user action).
     func resetMicSensitivity() {
         mic.refresh()
         mic.set(defaultMicSensitivity)
