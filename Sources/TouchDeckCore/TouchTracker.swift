@@ -25,6 +25,9 @@ public enum TouchEvent: Equatable {
     case sliderButton(index: Int)
     /// The finger lifted on this tab of the panel strip.
     case tab(index: Int)
+    /// Two fingers swiped sideways: go to the next screen (fingers moved left) or the
+    /// previous one (moved right).
+    case swipe(next: Bool)
 }
 
 /// Turns raw multitouch frames into deck events.
@@ -58,14 +61,24 @@ public struct TouchTracker {
         public var repeatsSent = 0
     }
 
-    public let layout: DeckLayout
+    /// Changing screens swaps the layout; see `switchScreen`.
+    public private(set) var layout: DeckLayout
     /// Switching panels drops the fingers on the old grid, so they don't type on the new one.
     public var panel: Panel {
         didSet { fingers = fingers.filter { $0.value.capture != .panel } }
     }
     /// Sliders whose icon zone acts as a button.
-    public let buttons: Set<Int>
+    public private(set) var buttons: Set<Int>
     public private(set) var fingers: [Int: Finger] = [:]
+    /// Two-finger swipe: how far (in trackpad widths) the fingers must move sideways,
+    /// and how much more sideways than vertical.
+    public var swipeDistance = 0.12
+    public var swipeRatio = 2.0
+    /// Finger positions when the current set of 2+ fingers formed.
+    private var swipeAnchor: [Int: Point] = [:]
+    /// One swipe per gesture: set when it fires, cleared when every finger is up.
+    private var swipeFired = false
+
     /// Key-repeat timing; the app sets these from the system keyboard settings.
     public var repeatDelay: TimeInterval = 0.4
     public var repeatInterval: TimeInterval = 0.05
@@ -102,6 +115,22 @@ public struct TouchTracker {
     /// Forget all fingers without typing anything (deck dismissed with fingers down).
     public mutating func reset() {
         fingers.removeAll()
+        swipeAnchor = [:]
+        swipeFired = false
+    }
+
+    /// Fingers still down do nothing more (no slider, no key on lift).
+    public mutating func cancelAll() {
+        for id in fingers.keys { fingers[id]?.capture = .none }
+    }
+
+    /// Moves to another screen. Fingers still down are cancelled so they don't act on
+    /// the new screen; a swipe in progress stays fired until they lift.
+    public mutating func switchScreen(layout: DeckLayout, panel: Panel, buttons: Set<Int>) {
+        cancelAll()
+        self.layout = layout
+        self.panel = panel
+        self.buttons = buttons
     }
 
     /// Feed one multitouch frame. `now` drives key repeat (any monotonic clock).
@@ -134,7 +163,36 @@ public struct TouchTracker {
         for id in fingers.keys where !seen.contains(id) {
             events += lift(fingers.removeValue(forKey: id)!)
         }
+        events += detectSwipe()
         return events + tick(at: now)
+    }
+
+    private mutating func detectSwipe() -> [TouchEvent] {
+        if fingers.isEmpty {
+            swipeFired = false
+            swipeAnchor = [:]
+            return []
+        }
+        guard fingers.count >= 2, !swipeFired else {
+            swipeAnchor = [:]
+            return []
+        }
+        // Re-anchor whenever the set of fingers changes (one lands or lifts).
+        if Set(swipeAnchor.keys) != Set(fingers.keys) {
+            swipeAnchor = fingers.mapValues(\.position)
+            return []
+        }
+        var dx = 0.0, dy = 0.0
+        for (id, f) in fingers {
+            dx += f.position.x - swipeAnchor[id]!.x
+            dy += f.position.y - swipeAnchor[id]!.y
+        }
+        dx /= Double(fingers.count)
+        dy /= Double(fingers.count)
+        guard abs(dx) >= swipeDistance, abs(dx) >= swipeRatio * abs(dy) else { return [] }
+        swipeFired = true
+        cancelAll()
+        return [.swipe(next: dx < 0)]
     }
 
     /// Key repeats that are due. Call regularly (frames may stop while a finger rests).

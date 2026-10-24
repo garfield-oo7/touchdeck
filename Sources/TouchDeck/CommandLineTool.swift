@@ -15,7 +15,8 @@ enum CommandLineTool {
         case "--snapshot":
             // Renders the deck with fake touches. Needs no permissions; checks that the
             // drawing lines up with the trackpad geometry.
-            let ok = Snapshot.render(to: args.count >= 2 ? args[1] : "snapshot.png", devPad: args.contains("--dev"))
+            let screen = args.firstIndex(of: "--screen").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "dev"
+            let ok = Snapshot.render(to: args.count >= 2 ? args[1] : "snapshot.png", screen: screen)
             if !ok { exit(1) }
         case "--list-audio":
             listAudio()
@@ -26,8 +27,8 @@ enum CommandLineTool {
             }
         case "--help", "-h":
             print("""
-                usage: TouchDeck [--snapshot FILE [--dev] | --list-audio | --unregister-login-item]
-                  --snapshot FILE [--dev]    draw the deck with fake touches to a PNG (--dev: the Dev pad)
+                usage: TouchDeck [--snapshot FILE [--screen controls|dev|numpad] | --list-audio | --unregister-login-item]
+                  --snapshot FILE            draw a deck screen with fake touches to a PNG (default: dev)
                   --list-audio               list audio devices and their short names
                   --unregister-login-item    remove TouchDeck from login items
                 Without arguments, starts the menu bar app.

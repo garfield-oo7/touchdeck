@@ -1,44 +1,52 @@
 import AppKit
 import TouchDeckCore
 
-/// The panels on the deck's right side: the Dev pad (first, and the default) and the
-/// numpad. The Dev pad comes
-/// from ~/Library/Application Support/TouchDeck/DevPad.txt (bundled default until you
-/// edit it) and is re-read when the file changes.
+/// One page of the deck.
+struct Screen {
+    let name: String
+    let panel: Panel
+    let layout: DeckLayout
+    /// The Controls screen: sliders and device cards, besides its button panel.
+    var isControls: Bool { layout.sliderCount > 0 }
+}
+
+/// The deck's screens, in swipe order: Controls, Dev, Numpad. The deck opens on Dev.
+/// The Dev pad comes from ~/Library/Application Support/TouchDeck/DevPad.txt (bundled
+/// default until you edit it) and is re-read when the file changes.
 final class PanelStore {
     static let folder = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/TouchDeck")
     static let devPadFile = folder.appendingPathComponent("DevPad.txt")
-    /// Stored by name so reordering panels doesn't change the selection.
-    private static let selectedKey = "selectedPanelName"
 
-    private(set) var panels: [Panel]
+    private(set) var screens: [Screen] = []
+    /// The screen the deck opens on.
+    let defaultIndex = 1
     private var devPadModified: Date?
 
     init() {
-        panels = [Self.loadDevPad().panel, NumpadPanel()]
-        UserDefaults.standard.removeObject(forKey: "selectedPanel")   // old index-based setting
+        UserDefaults.standard.removeObject(forKey: "selectedPanel")       // older settings
+        UserDefaults.standard.removeObject(forKey: "selectedPanelName")
+        build(devPad: Self.loadDevPad().panel)
         devPadModified = Self.modified()
     }
 
-    var selectedIndex: Int {
-        get {
-            let name = UserDefaults.standard.string(forKey: Self.selectedKey) ?? DevPad.name
-            return panels.firstIndex { $0.name == name } ?? 0
-        }
-        set { UserDefaults.standard.set(panels[newValue].name, forKey: Self.selectedKey) }
+    private func build(devPad: Panel) {
+        let count = 3
+        screens = [
+            Screen(name: "Controls", panel: ControlsPanel(), layout: .controlsScreen(tabCount: count)),
+            Screen(name: DevPad.name, panel: devPad, layout: .panelScreen(tabCount: count)),
+            Screen(name: "Numpad", panel: NumpadPanel(), layout: .panelScreen(tabCount: count)),
+        ]
     }
-
-    var selected: Panel { panels[selectedIndex] }
 
     /// Re-reads the Dev pad if its file changed since the last load.
     func reloadIfChanged() {
         let m = Self.modified()
         guard m != devPadModified else { return }
         devPadModified = m
-        panels[0] = Self.loadDevPad().panel
+        build(devPad: Self.loadDevPad().panel)
     }
 
-    /// Opens the Dev pad file in the default text editor, creating it from the default first.
+    /// Opens the Dev pad file in TextEdit, creating it from the default first.
     func editDevPad() {
         let fm = FileManager.default
         if !fm.fileExists(atPath: Self.devPadFile.path) {

@@ -1,20 +1,22 @@
 import AppKit
 import TouchDeckCore
 
-/// Owns the overlay and turns touch frames into slider changes, keystrokes and
-/// launcher actions.
+/// Owns the overlay and turns touch frames into slider changes, keystrokes, launcher
+/// actions and screen changes.
 final class DeckController {
     let store = PanelStore()
-    lazy var layout = DeckLayout(tabCount: store.panels.count)
-    private var panel: Panel { store.selected }
     /// Asks the event tap to close the deck (after a launcher action).
     var onRequestClose: () -> Void = {}
     let mic: MicControl
+    private let output = OutputVolumeControl()
     let controls: [Control]
     private var micIndex: Int { controls.firstIndex { $0 === mic }! }
 
-    private lazy var overlay = OverlayPanel(layout: layout, panel: panel)
-    private lazy var tracker = TouchTracker(layout: layout, panel: panel, buttons: buttonSliders())
+    private var screenIndex: Int
+    private var screen: Screen { store.screens[screenIndex] }
+
+    private lazy var overlay = OverlayPanel(layout: screen.layout, panel: screen.panel)
+    private lazy var tracker = TouchTracker(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
     private var state = DeckState()
     private(set) var isShowing = false
 
@@ -31,11 +33,12 @@ final class DeckController {
 
     init(murmur: MurmurLink) {
         mic = MicControl(murmur: murmur)
-        controls = [BrightnessControl(), OutputVolumeControl(), mic]
+        controls = [BrightnessControl(), output, mic]
+        screenIndex = store.defaultIndex
         Multitouch.shared.onFrame = { [weak self] frame in self?.handle(frame) }
     }
 
-    /// Murmur's mic or state changed: retarget the mic slider and redraw it.
+    /// Murmur's mic or state changed: retarget the mic slider and redraw.
     func murmurChanged() {
         let before = mic.target.device
         mic.refresh()
@@ -46,23 +49,26 @@ final class DeckController {
             applied[micIndex] = nil
         }
         state.sliders[micIndex] = sliderState(mic)
+        refreshDeviceInfo()
         overlay.deckView.state = state
     }
 
     func show(latched: Bool) {
         guard !isShowing else { return }
         isShowing = true
-        // Devices may have come or gone since last time (AirPods connected, ...).
+        // The Dev pad file may have been edited; devices may have come or gone.
         store.reloadIfChanged()
-        overlay.deckView.panel = panel
-        tracker = TouchTracker(layout: layout, panel: panel, buttons: buttonSliders())
+        screenIndex = store.defaultIndex
+        overlay.deckView.setScreen(layout: screen.layout, panel: screen.panel, direction: nil)
+        tracker = TouchTracker(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
         // Hold-to-repeat on ⌫ follows System Settings → Keyboard → Key repeat.
         tracker.repeatDelay = NSEvent.keyRepeatDelay
         tracker.repeatInterval = max(0.02, NSEvent.keyRepeatInterval)
         mic.refresh()
         state = DeckState(sliders: controls.map(sliderState))
-        state.tabs = store.panels.map(\.name)
-        state.selectedTab = store.selectedIndex
+        state.tabs = store.screens.map(\.name)
+        state.selectedTab = screenIndex
+        refreshDeviceInfo()
         baseHint = latched ? "Tap ⌃ to close" : nil
         state.hint = baseHint
         applied = [:]
@@ -111,9 +117,16 @@ final class DeckController {
             case let .sliderButton(index):
                 cycle(index)
             case let .tab(index):
-                selectPanel(index)
+                goTo(index)
+            case let .swipe(next):
+                goTo(screenIndex + (next ? 1 : -1))
             case let .typed(cell):
-                let action = panel.cells[cell].action
+                let action = screen.panel.cells[cell].action
+                if case let .command(command) = action {
+                    run(command)
+                    flash(cell)
+                    continue
+                }
                 ActionRunner.run(action)
                 if action.closesDeck {
                     flash(cell)
@@ -136,29 +149,60 @@ final class DeckController {
         overlay.deckView.state = state
     }
 
-    private func selectPanel(_ index: Int) {
-        guard index != store.selectedIndex, index < store.panels.count else { return }
-        store.selectedIndex = index
-        tracker.panel = panel
-        overlay.deckView.panel = panel
+    /// Switches screens (swipe or tab); stops at the ends.
+    private func goTo(_ index: Int) {
+        guard index != screenIndex, store.screens.indices.contains(index) else { return }
+        let forward = index > screenIndex
+        screenIndex = index
+        tracker.switchScreen(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
+        overlay.deckView.setScreen(layout: screen.layout, panel: screen.panel, direction: forward)
         state.selectedTab = index
         state.highlightedCells = []
         state.flashedCells = []
+        state.pressedButtons = []
+        if screen.isControls { refreshDeviceInfo() }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
+    private func run(_ command: DeckCommand) {
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        switch command {
+        case .nextInput:
+            cycle(micIndex)
+        case .nextOutput:
+            if let i = controls.firstIndex(where: { $0 === output }) { cycle(i) }
+        case .resetMic:
+            resetMicSensitivity()
+        }
     }
 
     /// Menu: open the Dev pad's text file for editing.
     func editDevPad() { store.editDevPad() }
 
     private func buttonSliders() -> Set<Int> {
-        Set(controls.indices.filter { controls[$0].canCycle })
+        guard screen.isControls else { return [] }
+        return Set(controls.indices.filter { controls[$0].canCycle })
     }
 
     private func sliderState(_ c: Control) -> DeckState.Slider {
         .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, canCycle: c.canCycle, live: c.isLive)
     }
 
-    /// Tapped the icon zone: switch device, then show the new device and its level.
+    /// The Controls screen's device cards and the previews on its buttons.
+    private func refreshDeviceInfo() {
+        let system = AudioDevice.current(input: true)
+        state.cards = deviceCards(mic: mic.target, murmur: mic.murmurStatus, systemInput: system?.info)
+        let nextInput = nextItem(after: system, in: AudioDevice.all(input: true))
+        let currentOutput = AudioDevice.current(input: false)
+        let nextOutput = nextItem(after: currentOutput, in: AudioDevice.all(input: false))
+        state.cellDetails = [
+            0: switchPreview(current: system?.name, next: nextInput?.name),
+            1: switchPreview(current: currentOutput?.name, next: nextOutput?.name),
+        ].compactMapValues { $0 }
+    }
+
+    /// Icon zone or Next input / Next output: switch device, then show the new device,
+    /// its level and the cards.
     private func cycle(_ index: Int) {
         pending[index] = nil   // don't write the old device's pending level to the new one
         let note = controls[index].cycle()
@@ -171,7 +215,11 @@ final class DeckController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self else { return }
             self.state.flashedButtons.remove(index)
-            if self.isShowing { self.state.sliders[index] = self.sliderState(self.controls[index]) }
+            if self.isShowing {
+                self.mic.refresh()
+                self.state.sliders = self.controls.map(self.sliderState)
+                self.refreshDeviceInfo()
+            }
             self.overlay.deckView.state = self.state
         }
     }

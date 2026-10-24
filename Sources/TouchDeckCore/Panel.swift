@@ -22,15 +22,27 @@ public enum CellAction: Equatable {
     case shell(String)
     /// Several actions, one after another (e.g. open two T3 Code tabs).
     case sequence([CellAction])
+    /// Something the deck itself does (the Controls screen's buttons).
+    case command(DeckCommand)
 
     /// Launch-type actions close a tapped-open deck; you're off to another app.
     public var closesDeck: Bool {
         switch self {
-        case .key: return false
+        case .key, .command: return false
         case let .sequence(actions): return actions.contains { $0.closesDeck }
         default: return true
         }
     }
+}
+
+/// Deck actions for the Controls screen's buttons.
+public enum DeckCommand: Equatable {
+    /// Switch the system input to the next device.
+    case nextInput
+    /// Switch the system output to the next device.
+    case nextOutput
+    /// Set the mic slider's device to `defaultMicSensitivity`.
+    case resetMic
 }
 
 /// A cell in a panel grid. Rows count from the top (row 0 is the top row).
@@ -117,4 +129,23 @@ public struct NumpadPanel: Panel {
             PanelCell("⏎", KeyStroke(keyCode: KeyCode.returnKey), column: 3, row: 2, rowSpan: 2),
         ]
     }
+}
+
+/// The Controls screen's buttons, under the device cards:
+/// ```
+/// Next input   Next output
+/// Reset mic to 52%
+/// ```
+public struct ControlsPanel: Panel {
+    public let name = "Controls"
+    public let columns = 2
+    public let rows = 2
+    public let cells: [PanelCell] = [
+        PanelCell("Next input", action: .command(.nextInput), column: 0, row: 0),
+        PanelCell("Next output", action: .command(.nextOutput), column: 1, row: 0),
+        PanelCell("Reset mic to \(Int((defaultMicSensitivity * 100).rounded()))%", action: .command(.resetMic),
+                  column: 0, row: 1, columnSpan: 2),
+    ]
+
+    public init() {}
 }

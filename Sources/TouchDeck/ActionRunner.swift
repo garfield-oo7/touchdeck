@@ -20,6 +20,8 @@ enum ActionRunner {
         case let .shell(command):
             launch("/bin/zsh", ["-lc", command])   // don't wait for long-running commands
             done()
+        case .command:
+            done()   // handled by DeckController, which owns the controls
         case let .sequence(actions):
             guard let first = actions.first else { return done() }
             run(first) { run(.sequence(Array(actions.dropFirst())), done: done) }

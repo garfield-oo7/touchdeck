@@ -110,58 +110,6 @@ final class ConfigPanelTests: XCTestCase {
     }
 }
 
-final class TabStripTests: XCTestCase {
-    let layout = DeckLayout(tabCount: 2)
-    let numpad = NumpadPanel()
-
-    func testTabStripRegions() {
-        XCTAssertEqual(layout.region(at: Point(x: 0.50, y: 0.95)), .tab(0))
-        XCTAssertEqual(layout.region(at: Point(x: 0.90, y: 1.00)), .tab(1))
-        XCTAssertEqual(layout.region(at: Point(x: 0.50, y: 0.86)), .panel)
-        XCTAssertEqual(layout.region(at: Point(x: 0.20, y: 0.95)), .slider(1), "sliders keep full height")
-    }
-
-    func testGridShrinksBelowTabs() {
-        XCTAssertEqual(layout.gridArea.maxY, 0.87, accuracy: 1e-9)
-        XCTAssertNil(layout.cellIndex(at: Point(x: 0.5, y: 0.95), in: numpad), "tab strip isn't a cell")
-        XCTAssertEqual(layout.cellIndex(at: Point(x: 0.5, y: 0.85), in: numpad).map { numpad.cells[$0].label }, "7")
-        for (i, cell) in numpad.cells.enumerated() {
-            let r = layout.cellRect(cell, in: numpad)
-            XCTAssertEqual(layout.cellIndex(at: Point(x: r.x + r.width / 2, y: r.y + r.height / 2), in: numpad), i)
-        }
-    }
-
-    func testSinglePanelHasNoStrip() {
-        XCTAssertEqual(DeckLayout().gridArea, DeckLayout().panelArea)
-        XCTAssertEqual(DeckLayout().region(at: Point(x: 0.5, y: 0.95)), .panel)
-    }
-
-    func testTapOnTabFiresOnLiftInside() {
-        var t = TouchTracker(layout: layout, panel: numpad)
-        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.9, y: 0.95, state: 4)]), [])
-        XCTAssertEqual(t.pressedTabs, [1])
-        XCTAssertEqual(t.process([]), [.tab(index: 1)])
-    }
-
-    func testTabTapCancelledBySlidingOff() {
-        var t = TouchTracker(layout: layout, panel: numpad)
-        t.process([TouchSample(id: 1, x: 0.9, y: 0.95, state: 4)])
-        t.process([TouchSample(id: 1, x: 0.9, y: 0.5, state: 4)])
-        XCTAssertEqual(t.process([]), [], "a tab finger never types a cell")
-    }
-
-    func testSwitchingPanelDropsGridFingersButKeepsSliders() {
-        var t = TouchTracker(layout: layout, panel: numpad)
-        t.process([TouchSample(id: 1, x: 0.5, y: 0.85, state: 4), TouchSample(id: 2, x: 0.2, y: 0.5, state: 4)])
-        t.panel = ConfigPanel.parse(name: "Dev", text: DevPad.defaultText).panel
-        XCTAssertEqual(t.fingers.keys.sorted(), [2])
-        // The old grid finger reappears as a new touch on the new grid; lifting it now types that cell.
-        let e = t.process([TouchSample(id: 2, x: 0.2, y: 0.5, state: 4)])
-        XCTAssertEqual(e.count, 1)
-        XCTAssertEqual(t.process([]), [])
-    }
-}
-
 final class DismissTests: XCTestCase {
     func testDismissClosesTappedDeck() {
         var g = TypingGuard(tapToToggle: true)
