@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
 
-        tap.onShow = { [weak self] in self?.deck.show() }
+        tap.onShow = { [weak self] latched in self?.deck.show(latched: latched) }
         tap.onHide = { [weak self] in self?.deck.hide() }
 
         deviceCount = Multitouch.shared.start()
@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ax = AXIsProcessTrusted()
 
         let status: String
-        if tap.isRunning { status = "Hold Control to show the deck" }
+        if tap.isRunning { status = EventTap.tapToToggle ? "Tap or hold Control to show the deck" : "Hold Control to show the deck" }
         else if !ax { status = "Waiting for Accessibility permission" }
         else { status = "Event tap unavailable" }
         menu.addItem(disabled(status))
@@ -77,6 +77,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("\(ax ? "✓" : "✗") Accessibility…", #selector(openAccessibility)))
         menu.addItem(item("Setup…", #selector(showSetup)))
         menu.addItem(.separator())
+
+        let toggle = item("Tap Control to Toggle Deck", #selector(toggleTapToToggle))
+        toggle.state = EventTap.tapToToggle ? .on : .off
+        menu.addItem(toggle)
 
         let login = item("Open at Login", #selector(toggleLogin))
         login.state = LaunchAtLogin.isEnabled ? .on : .off
@@ -122,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openAccessibility() { permissions.open(.accessibility) }
 
     @objc private func showSetup() { setup.show() }
+
+    @objc private func toggleTapToToggle() { tap.setTapToToggle(!EventTap.tapToToggle) }
 
     @objc private func toggleLogin() { LaunchAtLogin.set(!LaunchAtLogin.isEnabled) }
 }

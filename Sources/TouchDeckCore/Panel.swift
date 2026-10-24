@@ -16,11 +16,15 @@ public struct PanelCell: Equatable {
     public var row: Int
     public var columnSpan: Int
     public var rowSpan: Int
+    /// Keeps typing while a finger rests on it, like holding a key down.
+    public var repeats: Bool
 
-    public init(_ label: String, _ key: KeyStroke, column: Int, row: Int, columnSpan: Int = 1, rowSpan: Int = 1) {
+    public init(_ label: String, _ key: KeyStroke, column: Int, row: Int, columnSpan: Int = 1, rowSpan: Int = 1,
+                repeats: Bool = false) {
         self.label = label; self.key = key
         self.column = column; self.row = row
         self.columnSpan = columnSpan; self.rowSpan = rowSpan
+        self.repeats = repeats
     }
 
     public func covers(column c: Int, row r: Int) -> Bool {
@@ -70,7 +74,7 @@ public struct NumpadPanel: Panel {
             digit("4", 0, 1), digit("5", 1, 1), digit("6", 2, 1),
             digit("1", 0, 2), digit("2", 1, 2), digit("3", 2, 2),
             digit("0", 0, 3, span: 2), digit(".", 2, 3),
-            PanelCell("⌫", KeyStroke(keyCode: KeyCode.delete), column: 3, row: 0, rowSpan: 2),
+            PanelCell("⌫", KeyStroke(keyCode: KeyCode.delete), column: 3, row: 0, rowSpan: 2, repeats: true),
             PanelCell("⏎", KeyStroke(keyCode: KeyCode.returnKey), column: 3, row: 2, rowSpan: 2),
         ]
     }

@@ -17,24 +17,34 @@ final class DeckController {
     private var pending: [Int: Double] = [:]
     private var applied: [Int: Double] = [:]
     private var flushTimer: Timer?
+    private var lastHaptic: TimeInterval = 0
 
     init() {
         Multitouch.shared.onFrame = { [weak self] frame in self?.handle(frame) }
     }
 
-    func show() {
+    func show(latched: Bool) {
         guard !isShowing else { return }
         isShowing = true
         // Devices may have come or gone since last time (AirPods connected, ...).
         tracker = TouchTracker(layout: layout, panel: panel, buttons: buttonSliders())
+        // Hold-to-repeat on ⌫ follows System Settings → Keyboard → Key repeat.
+        tracker.repeatDelay = NSEvent.keyRepeatDelay
+        tracker.repeatInterval = max(0.02, NSEvent.keyRepeatInterval)
         state = DeckState(sliders: controls.map(sliderState))
+        state.hint = latched ? "Tap ⌃ to close" : nil
         applied = [:]
         overlay.deckView.state = state
         overlay.present()
         // Freeze the cursor; the tap also swallows the pointer events themselves.
         CGAssociateMouseAndMouseCursorPosition(0)
         Multitouch.shared.listening = true
-        flushTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.flush() }
+        flushTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            // Frames can pause while a finger rests still, so key repeat also runs here.
+            self.apply(self.tracker.tick(at: Self.now()))
+            self.flush()
+        }
     }
 
     func hide() {
@@ -49,9 +59,15 @@ final class DeckController {
         overlay.dismiss()
     }
 
+    private static func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
     private func handle(_ frame: [TouchSample]) {
         guard isShowing else { return }
-        for event in tracker.process(frame) {
+        apply(tracker.process(frame, at: Self.now()))
+    }
+
+    private func apply(_ events: [TouchEvent]) {
+        for event in events {
             switch event {
             case let .slider(index, value):
                 guard index < controls.count else { continue }
@@ -61,7 +77,11 @@ final class DeckController {
                 cycle(index)
             case let .typed(cell):
                 KeySender.send(panel.cells[cell].key)
-                NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+                // Repeats come 20+ times a second; one tick per 100 ms is plenty.
+                if Self.now() - lastHaptic > 0.1 {
+                    lastHaptic = Self.now()
+                    NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+                }
                 flash(cell)
             }
         }

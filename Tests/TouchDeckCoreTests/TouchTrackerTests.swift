@@ -118,4 +118,51 @@ final class TouchTrackerTests: XCTestCase {
         XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.35, y: 0.02, state: 4)]), [.slider(index: 2, value: 0)])
         XCTAssertEqual(t.process([]), [])
     }
+
+    // MARK: Key repeat (⌫ at x 0.95, y 0.95)
+
+    func testHoldingBackspaceRepeats() {
+        t.repeatDelay = 0.4
+        t.repeatInterval = 0.05
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.95, y: 0.95, state: 4)], at: 10.0), [])
+        XCTAssertEqual(t.tick(at: 10.3), [], "before the repeat delay")
+        XCTAssertEqual(typedLabels(t.tick(at: 10.4)), ["⌫"])
+        XCTAssertEqual(t.tick(at: 10.42), [])
+        XCTAssertEqual(typedLabels(t.tick(at: 10.45)), ["⌫"])
+        XCTAssertEqual(typedLabels(t.process([TouchSample(id: 1, x: 0.95, y: 0.95, state: 4)], at: 10.5)), ["⌫"])
+        XCTAssertEqual(t.process([], at: 10.52), [], "lifting after repeating types nothing more")
+    }
+
+    func testQuickTapOnBackspaceTypesOnce() {
+        t.process([TouchSample(id: 1, x: 0.95, y: 0.95, state: 4)], at: 10.0)
+        XCTAssertEqual(t.tick(at: 10.1), [])
+        XCTAssertEqual(typedLabels(t.process([], at: 10.15)), ["⌫"])
+    }
+
+    func testDigitsDoNotRepeat() {
+        t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)], at: 10.0)
+        XCTAssertEqual(t.tick(at: 12.0), [])
+        XCTAssertEqual(typedLabels(t.process([], at: 12.1)), ["7"])
+    }
+
+    func testSlidingOntoBackspaceStartsTheDelayThen() {
+        t.process([TouchSample(id: 1, x: 0.80, y: 0.95, state: 4)], at: 10.0)   // 9
+        t.process([TouchSample(id: 1, x: 0.95, y: 0.95, state: 4)], at: 11.0)   // ⌫
+        XCTAssertEqual(t.tick(at: 11.3), [])
+        XCTAssertEqual(typedLabels(t.tick(at: 11.4)), ["⌫"])
+    }
+
+    func testSlidingOffBackspaceStopsRepeating() {
+        t.process([TouchSample(id: 1, x: 0.95, y: 0.95, state: 4)], at: 10.0)
+        _ = t.tick(at: 10.5)
+        t.process([TouchSample(id: 1, x: 0.80, y: 0.95, state: 4)], at: 10.6)   // onto 9
+        XCTAssertEqual(t.tick(at: 12.0), [])
+        XCTAssertEqual(typedLabels(t.process([], at: 12.1)), ["9"])
+    }
+
+    func testStallCatchesUpByAtMostThree() {
+        t.process([TouchSample(id: 1, x: 0.95, y: 0.95, state: 4)], at: 10.0)
+        XCTAssertEqual(t.tick(at: 11.4).count, 3)
+        XCTAssertEqual(t.tick(at: 11.42), [], "no backlog after the cap")
+    }
 }

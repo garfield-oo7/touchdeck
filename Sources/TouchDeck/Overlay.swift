@@ -19,6 +19,8 @@ struct DeckState {
     var pressedButtons: Set<Int> = []
     var flashedButtons: Set<Int> = []
     var touches: [Point] = []
+    /// Small text at the top edge, e.g. how to close a toggled-open deck.
+    var hint: String? = nil
 }
 
 /// Borderless, non-activating, click-through panel. It must never take focus, so typed
@@ -127,6 +129,10 @@ final class DeckView: NSView {
         }
         for i in 0..<layout.sliderCount { drawSlider(i) }
         for (i, cell) in panel.cells.enumerated() { drawCell(cell, index: i) }
+        if let hint = state.hint {
+            drawText(hint, centeredAt: NSPoint(x: bounds.midX, y: bounds.maxY - inset / 2 - 1),
+                     font: .systemFont(ofSize: 10, weight: .medium), alpha: 0.6)
+        }
         for t in state.touches {
             let c = viewPoint(t)
             NSColor.white.withAlphaComponent(0.55).setFill()

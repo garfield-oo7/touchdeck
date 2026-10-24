@@ -6,10 +6,25 @@ import TouchDeckCore
 /// Active CGEventTap that feeds the typing guard and swallows pointer events while the
 /// deck is up.
 final class EventTap {
-    var onShow: () -> Void = {}
+    /// `latched` = opened with a Control tap and stays up until the next tap.
+    var onShow: (_ latched: Bool) -> Void = { _ in }
     var onHide: () -> Void = {}
 
-    private(set) var guardMachine = TypingGuard(holdDelay: 0.2)
+    private(set) var guardMachine = TypingGuard(holdDelay: 0.2, tapToToggle: EventTap.tapToToggle)
+
+    static let tapToToggleKey = "tapControlToToggle"
+    /// Setting: a quick Control tap opens the deck and leaves it open (default on).
+    static var tapToToggle: Bool {
+        get { UserDefaults.standard.object(forKey: tapToToggleKey) as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: tapToToggleKey)
+        }
+    }
+
+    func setTapToToggle(_ on: Bool) {
+        Self.tapToToggle = on
+        guardMachine.tapToToggle = on
+    }
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
 
@@ -67,6 +82,8 @@ final class EventTap {
         case .flagsChanged:
             let (control, others) = Self.modifiers(event.flags)
             input = .flags(control: control, others: others)
+            // A Control tap must not open the deck in a password field.
+            guardMachine.secureInput = IsSecureEventInputEnabled()
         case .keyDown:
             input = .keyDown
         case .mouseMoved:
@@ -94,7 +111,8 @@ final class EventTap {
                 self?.timerFired()
             }
         case .show:
-            DispatchQueue.main.async { [weak self] in self?.onShow() }
+            let latched = guardMachine.isLatched
+            DispatchQueue.main.async { [weak self] in self?.onShow(latched) }
         case .hide:
             DispatchQueue.main.async { [weak self] in self?.onHide() }
         }

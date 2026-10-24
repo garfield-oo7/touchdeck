@@ -1,9 +1,9 @@
 # touchdeck
 
-Hold **Control** and your MacBook trackpad turns into a control deck. A translucent overlay appears with:
+Hold **Control**, or just tap it, and your MacBook trackpad turns into a control deck. A translucent overlay appears with:
 
 - **Sliders** (left ~40% of the trackpad): brightness, output volume, and mic input sensitivity. Your finger's vertical position sets the value directly: bottom is 0%, top is 100%.
-- **Numpad** (right side of the trackpad): lift your finger inside a cell to type that key into the frontmost app.
+- **Numpad** (right side of the trackpad): lift your finger inside a cell to type that key into the frontmost app. Rest a finger on **⌫** to keep deleting, like holding the key down. It uses your Key repeat and Delay until repeat settings from System Settings → Keyboard.
 
 ```
  ☀   🔊   🎤  │  7 8 9 ⌫
@@ -14,7 +14,11 @@ Hold **Control** and your MacBook trackpad turns into a control deck. A transluc
 
 **Switching audio devices:** the volume and mic sliders show the active device under their icon, for example *AirPods Pro* or *MacBook*. Tap that icon zone at the bottom of the slider to switch to the next device. It cycles through every real input (or output) device, skipping virtual and aggregate ones. Dragging a slider down into the zone just takes it to 0%; only a tap that starts in the zone switches devices. The menu-bar item also has **Microphone** and **Output** submenus that list every device, virtual ones included.
 
-Let go of Control to dismiss it. The panels are meant to be swapped out, so the numpad is only the first one.
+**Two ways to open it:**
+- **Hold** Control: the deck shows after 200 ms and closes when you let go.
+- **Tap** Control (press and release it on its own, quicker than 200 ms): the deck opens and stays open, with "Tap ⌃ to close" at the top. Tap Control again to close it. Pressing any other key also closes it, and the key goes through as usual. You can turn tapping off in the menu: **Tap Control to Toggle Deck**.
+
+The panels are meant to be swapped out, so the numpad is only the first one.
 
 ![deck snapshot](docs/snapshot.png)
 
@@ -78,7 +82,7 @@ scripts/install.sh --debug  # run the real app (permissions need the signed, ins
 
 The overlay must never get in the way of normal typing:
 
-- It appears only after Control has been held **alone** for 200 ms.
+- It appears only after Control has been held **alone** for 200 ms, or after a quick tap of Control alone (if **Tap Control to Toggle Deck** is on).
 - Pressing any other key while Control is held (Ctrl-C, Ctrl-A, …) cancels it or dismisses it, and the shortcut goes through as usual. That hold stays cancelled until Control is released.
 - Control combined with Shift, Option, Command, or Fn is ignored.
 - A click or scroll before the deck appears cancels it, so Ctrl-click still opens context menus. Moving the pointer doesn't cancel it.

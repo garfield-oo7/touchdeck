@@ -1,3 +1,6 @@
+import Foundation
+
+
 /// One finger in a multitouch frame.
 public struct TouchSample: Equatable {
     public var id: Int
@@ -28,6 +31,9 @@ public enum TouchEvent: Equatable {
 /// that slider even if it drifts sideways, and a panel finger types the cell it is over
 /// when it lifts (using its last touching position, not the noisy break-touch one).
 ///
+/// A finger resting on a repeating cell (⌫) types it after `repeatDelay` and then every
+/// `repeatInterval`, like a held key; lifting after it has repeated types nothing more.
+///
 /// The icon zone under a slider is a button only for sliders in `buttons`; elsewhere a
 /// touch there drives the slider (to 0) as usual. Dragging a slider finger down into the
 /// zone just clamps the slider at 0.
@@ -42,6 +48,11 @@ public struct TouchTracker {
     public struct Finger: Equatable {
         public var capture: Capture
         public var position: Point
+        /// Panel fingers: the cell under the finger, since when, and how many repeats
+        /// of it have been typed.
+        public var cell: Int? = nil
+        public var cellSince: TimeInterval = 0
+        public var repeatsSent = 0
     }
 
     public let layout: DeckLayout
@@ -49,6 +60,9 @@ public struct TouchTracker {
     /// Sliders whose icon zone acts as a button.
     public let buttons: Set<Int>
     public private(set) var fingers: [Int: Finger] = [:]
+    /// Key-repeat timing; the app sets these from the system keyboard settings.
+    public var repeatDelay: TimeInterval = 0.4
+    public var repeatInterval: TimeInterval = 0.05
 
     public init(layout: DeckLayout, panel: Panel, buttons: Set<Int> = []) {
         self.layout = layout
@@ -76,7 +90,8 @@ public struct TouchTracker {
         fingers.removeAll()
     }
 
-    public mutating func process(_ frame: [TouchSample]) -> [TouchEvent] {
+    /// Feed one multitouch frame. `now` drives key repeat (any monotonic clock).
+    public mutating func process(_ frame: [TouchSample], at now: TimeInterval = 0) -> [TouchEvent] {
         var events: [TouchEvent] = []
         var seen = Set<Int>()
 
@@ -85,6 +100,14 @@ public struct TouchTracker {
             if s.isTouching {
                 var f = fingers[s.id] ?? Finger(capture: capture(at: s.position), position: s.position)
                 f.position = s.position
+                if f.capture == .panel {
+                    let cell = layout.cellIndex(at: s.position, in: panel)
+                    if cell != f.cell {
+                        f.cell = cell
+                        f.cellSince = now
+                        f.repeatsSent = 0
+                    }
+                }
                 fingers[s.id] = f
                 if case let .slider(i) = f.capture {
                     events.append(.slider(index: i, value: layout.sliderValue(y: s.position.y)))
@@ -96,6 +119,23 @@ public struct TouchTracker {
         // A finger that vanished from the frame has lifted too.
         for id in fingers.keys where !seen.contains(id) {
             events += lift(fingers.removeValue(forKey: id)!)
+        }
+        return events + tick(at: now)
+    }
+
+    /// Key repeats that are due. Call regularly (frames may stop while a finger rests).
+    public mutating func tick(at now: TimeInterval) -> [TouchEvent] {
+        var events: [TouchEvent] = []
+        for (id, f) in fingers {
+            guard f.capture == .panel, let cell = f.cell, panel.cells[cell].repeats else { continue }
+            let held = now - f.cellSince + 1e-6   // tolerate float error at exact boundaries
+            guard held >= repeatDelay else { continue }
+            let due = 1 + Int((held - repeatDelay) / repeatInterval)
+            // After a stall, catch up by at most a few keys rather than a burst.
+            let count = min(due - f.repeatsSent, 3)
+            guard count > 0 else { continue }
+            events += Array(repeating: .typed(cell: cell), count: count)
+            fingers[id]?.repeatsSent = due
         }
         return events
     }
@@ -114,6 +154,7 @@ public struct TouchTracker {
             return layout.region(at: f.position) == .sliderButton(i) ? [.sliderButton(index: i)] : []
         }
         guard f.capture == .panel, let cell = layout.cellIndex(at: f.position, in: panel) else { return [] }
+        if cell == f.cell, f.repeatsSent > 0 { return [] }   // already typed by holding
         return [.typed(cell: cell)]
     }
 }

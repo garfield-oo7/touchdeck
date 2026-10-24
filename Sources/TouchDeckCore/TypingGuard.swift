@@ -2,22 +2,30 @@ import Foundation
 
 /// Decides when the deck may appear, so that normal typing never triggers it.
 ///
-/// The deck shows only after Control has been held *alone* for `holdDelay`. Any physical
-/// key, mouse click or scroll while Control is down cancels it (and the event passes
-/// through, so Ctrl-shortcuts and Ctrl-click keep working). Once cancelled, it stays
-/// cancelled until Control is released.
+/// The deck shows after Control has been held *alone* for `holdDelay`, and hides when
+/// Control is released. With `tapToToggle`, a quick tap of Control alone (released
+/// before `holdDelay`) opens the deck and leaves it open; the next Control tap closes it.
+///
+/// Any physical key, mouse click or scroll while Control is down cancels it (and the
+/// event passes through, so Ctrl-shortcuts and Ctrl-click keep working). Once cancelled,
+/// it stays cancelled until Control is released. Any key also closes a toggled-open deck.
 ///
 /// Pure state machine: the app feeds it events and timestamps and acts on the result.
 public struct TypingGuard {
     public enum State: Equatable {
-        /// Control is up.
+        /// Control is up, deck hidden.
         case idle
-        /// Control went down alone at `since`; waiting for the hold delay.
+        /// Control went down alone at `since`; waiting for the hold delay (or a release,
+        /// which counts as a tap).
         case armed(since: TimeInterval)
-        /// Deck is showing.
+        /// Deck showing while Control is held.
         case active
         /// Control is still down but this hold was cancelled. Wait for Control-up.
         case suppressed
+        /// Deck toggled open by a tap; Control is up.
+        case latched
+        /// Deck toggled open and Control is down again; releasing it closes the deck.
+        case closing
     }
 
     public enum Input: Equatable {
@@ -54,13 +62,28 @@ public struct TypingGuard {
     }
 
     public var holdDelay: TimeInterval
+    /// A quick Control tap toggles the deck open and closed.
+    public var tapToToggle: Bool
+    /// Set by the app before feeding modifier changes: secure input is on, so a tap
+    /// must not open the deck (the guard couldn't see keys typed afterwards).
+    public var secureInput = false
     public private(set) var state: State = .idle
 
-    public init(holdDelay: TimeInterval = 0.2) {
+    public init(holdDelay: TimeInterval = 0.2, tapToToggle: Bool = false) {
         self.holdDelay = holdDelay
+        self.tapToToggle = tapToToggle
     }
 
-    public var isActive: Bool { state == .active }
+    /// The deck is on screen.
+    public var isShowing: Bool {
+        switch state {
+        case .active, .latched, .closing: return true
+        case .idle, .armed, .suppressed: return false
+        }
+    }
+
+    /// The deck was opened with a tap and stays up after Control is released.
+    public var isLatched: Bool { state == .latched || state == .closing }
 
     public mutating func handle(_ input: Input, at now: TimeInterval) -> Output {
         switch input {
@@ -70,19 +93,17 @@ public struct TypingGuard {
         case .keyDown:
             switch state {
             case .armed: state = .suppressed; return Output()
-            case .active: state = .suppressed; return Output(effect: .hide)
+            case .active, .closing: state = .suppressed; return Output(effect: .hide)
+            case .latched: state = .idle; return Output(effect: .hide)
             case .idle, .suppressed: return Output()
             }
 
         case .mouseButtonOrScroll:
-            switch state {
-            case .armed: state = .suppressed; return Output()   // Ctrl-click, Ctrl-scroll
-            case .active: return Output(swallow: true)
-            case .idle, .suppressed: return Output()
-            }
+            if case .armed = state { state = .suppressed; return Output() }   // Ctrl-click, Ctrl-scroll
+            return Output(swallow: isShowing)
 
         case .mouseMove:
-            return Output(swallow: state == .active)
+            return Output(swallow: isShowing)
 
         case let .timer(blocked):
             guard case let .armed(since) = state else { return Output() }
@@ -95,9 +116,17 @@ public struct TypingGuard {
     }
 
     private mutating func modifiersChanged(control: Bool, others: Bool, at now: TimeInterval) -> Output {
-        let wasActive = state == .active
+        let wasShowing = isShowing
         if !control {
-            state = .idle
+            switch state {
+            case let .armed(since) where tapToToggle && !others && !secureInput && now - since < holdDelay:
+                state = .latched
+                return Output(effect: .show)
+            case .latched where !others:
+                break   // e.g. Fn flag changes, or a resync with Control still up
+            default:
+                state = .idle
+            }
         } else if others {
             state = .suppressed
         } else {
@@ -105,10 +134,12 @@ public struct TypingGuard {
             case .idle:
                 state = .armed(since: now)
                 return Output(effect: .scheduleTimer(at: now + holdDelay))
-            case .armed, .active, .suppressed:
+            case .latched:
+                state = .closing
+            case .armed, .active, .suppressed, .closing:
                 break   // e.g. the other Control key; nothing changes
             }
         }
-        return Output(effect: wasActive && state != .active ? .hide : .none)
+        return Output(effect: wasShowing && !isShowing ? .hide : .none)
     }
 }

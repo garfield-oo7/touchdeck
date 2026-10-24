@@ -27,7 +27,8 @@ enum Snapshot {
             highlightedCells: tracker.highlightedCells,
             flashedCells: [panel.cells.firstIndex { $0.label == "8" }!],
             flashedButtons: [2],
-            touches: tracker.fingers.values.map(\.position))
+            touches: tracker.fingers.values.map(\.position),
+            hint: "Tap ⌃ to close")
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: rep)

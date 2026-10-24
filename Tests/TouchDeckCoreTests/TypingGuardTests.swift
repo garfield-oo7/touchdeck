@@ -136,4 +136,115 @@ final class TypingGuardTests: XCTestCase {
         send(.timer(blocked: false), 1.2)
         XCTAssertFalse(send(allUp, 1.5).swallow)
     }
+
+    // MARK: Tap to toggle
+
+    func toggling() { g = TypingGuard(holdDelay: 0.2, tapToToggle: true) }
+
+    func testTapOpensAndNextTapCloses() {
+        toggling()
+        send(ctrlDown, 1.0)
+        XCTAssertEqual(send(allUp, 1.1).effect, .show)
+        XCTAssertEqual(g.state, .latched)
+        XCTAssertTrue(g.isShowing)
+        XCTAssertEqual(send(.timer(blocked: false), 1.2).effect, .none, "stale hold timer")
+        XCTAssertTrue(send(.mouseMove, 2.0).swallow)
+        XCTAssertTrue(send(.mouseButtonOrScroll, 2.0).swallow)
+        XCTAssertEqual(send(ctrlDown, 3.0).effect, .none, "still showing while Control is down")
+        XCTAssertEqual(g.state, .closing)
+        XCTAssertEqual(send(allUp, 3.1).effect, .hide)
+        XCTAssertEqual(g.state, .idle)
+    }
+
+    func testTapIsOffByDefault() {
+        send(ctrlDown, 1.0)
+        XCTAssertEqual(send(allUp, 1.1).effect, .none)
+        XCTAssertEqual(g.state, .idle)
+    }
+
+    func testHoldStillWorksWithToggleOn() {
+        toggling()
+        send(ctrlDown, 1.0)
+        XCTAssertEqual(send(.timer(blocked: false), 1.2).effect, .show)
+        XCTAssertEqual(send(allUp, 2.0).effect, .hide, "a hold is momentary, not a toggle")
+    }
+
+    func testCtrlShortcutIsNotATap() {
+        toggling()
+        send(ctrlDown, 1.0)
+        send(.keyDown, 1.05)                    // Ctrl-C
+        XCTAssertEqual(send(allUp, 1.1).effect, .none)
+        XCTAssertEqual(g.state, .idle)
+    }
+
+    func testCtrlClickIsNotATap() {
+        toggling()
+        send(ctrlDown, 1.0)
+        send(.mouseButtonOrScroll, 1.05)
+        XCTAssertEqual(send(allUp, 1.1).effect, .none)
+    }
+
+    func testCtrlWithShiftIsNotATap() {
+        toggling()
+        send(.flags(control: true, others: true), 1.0)
+        XCTAssertEqual(send(allUp, 1.1).effect, .none)
+        send(ctrlDown, 2.0)
+        send(.flags(control: true, others: true), 2.05)
+        XCTAssertEqual(send(.flags(control: false, others: true), 2.1).effect, .none)
+    }
+
+    func testTapIsIgnoredWithSecureInput() {
+        toggling()
+        g.secureInput = true
+        send(ctrlDown, 1.0)
+        XCTAssertEqual(send(allUp, 1.1).effect, .none)
+        XCTAssertEqual(g.state, .idle)
+    }
+
+    func testAnyKeyClosesToggledDeckAndPasses() {
+        toggling()
+        send(ctrlDown, 1.0)
+        send(allUp, 1.1)
+        let out = send(.keyDown, 2.0)
+        XCTAssertFalse(out.swallow)
+        XCTAssertEqual(out.effect, .hide)
+        XCTAssertEqual(g.state, .idle)
+    }
+
+    func testCtrlShortcutWhileToggledClosesAndPasses() {
+        toggling()
+        send(ctrlDown, 1.0)
+        send(allUp, 1.1)
+        send(ctrlDown, 2.0)
+        let out = send(.keyDown, 2.05)          // Ctrl-C with the deck open
+        XCTAssertFalse(out.swallow)
+        XCTAssertEqual(out.effect, .hide)
+        XCTAssertEqual(g.state, .suppressed)
+        XCTAssertEqual(send(allUp, 2.1).effect, .none, "release doesn't reopen it")
+        XCTAssertEqual(g.state, .idle)
+    }
+
+    func testOtherModifierClosesToggledDeck() {
+        toggling()
+        send(ctrlDown, 1.0)
+        send(allUp, 1.1)
+        XCTAssertEqual(send(.flags(control: false, others: true), 2.0).effect, .hide)
+        XCTAssertEqual(g.state, .idle)
+    }
+
+    func testResyncKeepsToggledDeckOpen() {
+        toggling()
+        send(ctrlDown, 1.0)
+        send(allUp, 1.1)
+        XCTAssertEqual(send(.resync(control: false, others: false), 5.0).effect, .none)
+        XCTAssertEqual(g.state, .latched)
+    }
+
+    func testSlowReleaseAfterHoldDelayButBeforeTimerIsNotATap() {
+        toggling()
+        send(ctrlDown, 1.0)
+        // Timer delivery is late; the release at 1.25 is past the hold delay.
+        XCTAssertEqual(send(allUp, 1.25).effect, .none)
+        XCTAssertEqual(g.state, .idle)
+    }
 }
