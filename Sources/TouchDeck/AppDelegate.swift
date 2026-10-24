@@ -4,6 +4,8 @@ import ApplicationServices
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let deck = DeckController()
     private let tap = EventTap()
+    private let permissions = Permissions()
+    private lazy var setup = SetupWindowController(permissions: permissions) { [weak self] in self?.tap.isRunning ?? false }
     private var statusItem: NSStatusItem!
     private var retryTimer: Timer?
     private var deviceCount = 0
@@ -21,11 +23,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap.onHide = { [weak self] in self?.deck.hide() }
 
         deviceCount = Multitouch.shared.start()
-        NSLog("touchdeck: \(deviceCount) multitouch device(s)")
+        Log.app.notice("\(self.deviceCount) multitouch device(s)")
 
-        requestPermissions()
+        permissions.requestMissingOnce()
+        if !permissions.allGranted { setup.show() }
+        LaunchAtLogin.enableOnFirstLaunch()
+
         if !startTap() {
-            NSLog("touchdeck: waiting for Accessibility permission to create the event tap")
+            Log.tap.notice("waiting for Accessibility permission to create the event tap")
             retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
                 guard let self, self.startTap() else { return }
                 self.retryTimer?.invalidate()
@@ -39,18 +44,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         deck.hide()
     }
 
-    private func requestPermissions() {
-        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if !AXIsProcessTrustedWithOptions(opts) { NSLog("touchdeck: Accessibility not granted, prompted") }
-        if !CGPreflightListenEventAccess() {
-            NSLog("touchdeck: Input Monitoring not granted, prompting")
-            CGRequestListenEventAccess()
-        }
-    }
-
     private func startTap() -> Bool {
         let ok = tap.start()
-        if ok { NSLog("touchdeck: event tap running") }
+        if ok { Log.tap.notice("event tap running") }
         updateIcon()
         return ok
     }
@@ -81,6 +77,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(item("\(ax ? "✓" : "✗") Accessibility…", #selector(openAccessibility)))
         menu.addItem(item("\(listen ? "✓" : "✗") Input Monitoring…", #selector(openInputMonitoring)))
+        menu.addItem(item("Setup…", #selector(showSetup)))
+        menu.addItem(.separator())
+
+        let login = item("Open at Login", #selector(toggleLogin))
+        login.state = LaunchAtLogin.isEnabled ? .on : .off
+        login.isEnabled = LaunchAtLogin.isInstalledCopy
+        menu.addItem(login)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit TouchDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
@@ -118,15 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return i
     }
 
-    @objc private func openAccessibility() {
-        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-    }
+    @objc private func openAccessibility() { permissions.open(.accessibility) }
 
-    @objc private func openInputMonitoring() {
-        open("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
-    }
+    @objc private func openInputMonitoring() { permissions.open(.inputMonitoring) }
 
-    private func open(_ url: String) {
-        if let u = URL(string: url) { NSWorkspace.shared.open(u) }
-    }
+    @objc private func showSetup() { setup.show() }
+
+    @objc private func toggleLogin() { LaunchAtLogin.set(!LaunchAtLogin.isEnabled) }
 }

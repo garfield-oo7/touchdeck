@@ -18,32 +18,56 @@ Let go of Control to dismiss it. The panels are meant to be swapped out, so the 
 
 ![deck snapshot](docs/snapshot.png)
 
-## Build and run
+## Install
 
-Requires macOS 14+ and the Swift toolchain (Xcode or Command Line Tools). No Xcode project is needed.
+Requires macOS 14+, Apple silicon, and the Swift toolchain (Xcode or the Command Line Tools). No Xcode project is needed.
 
 ```sh
-make run        # build release, assemble build/TouchDeck.app, ad-hoc sign, (re)launch
-make test       # unit tests for geometry, typing guard, and touch tracking
-make snapshot   # render the deck with fake touches to build/snapshot.png
-make stop       # quit a running copy
-.build/out/Products/Release/TouchDeck --list-audio   # show audio devices and their short names
+git clone git@github.com:garfield-oo7/touchdeck.git && cd touchdeck
+scripts/install.sh        # or: make install
 ```
 
-TouchDeck lives in the menu bar (slider icon, or a warning triangle while it is waiting for permissions). The menu shows its status, whether each permission is granted, shortcuts to the matching System Settings pages, and Quit.
+This builds a release binary with SwiftPM, wraps it in `TouchDeck.app`, signs it, installs it to `~/Applications/TouchDeck.app`, and launches it. Run it again to update. Options: `--debug`, `--no-open`.
+
+TouchDeck lives in the menu bar (slider icon, or a warning triangle while it is waiting for permissions). It opens at login (toggle **Open at Login** in its menu), and only one copy runs at a time.
+
+### Signing, and why permissions survive updates
+
+macOS ties privacy permissions to the app's code signature. An ad-hoc signature changes with every build, so grants would silently stop working after each rebuild, even though System Settings still shows them as on. So the install script signs every build with one local certificate. It uses `$TOUCHDECK_SIGN_IDENTITY` if set, otherwise **"TouchDeck Dev"** if you have it, otherwise an existing **"Murmur Dev"** identity (from the Murmur project). If none exists, it offers to create "TouchDeck Dev" (`scripts/make-dev-cert.sh`, which asks for your Mac password once). Without a certificate it signs ad-hoc, and you have to re-grant after every update.
+
+The script also remembers the signature it last installed. If that changes (for example, ad-hoc → certificate, or Murmur Dev → TouchDeck Dev), it clears TouchDeck's stale Accessibility and Input Monitoring records so the app can ask again.
+
+## Uninstall
+
+```sh
+scripts/uninstall.sh      # asks first; --yes to skip the question
+```
+
+It quits TouchDeck, removes the login item, the app, its settings, and its privacy permissions. It prints how to delete the "TouchDeck Dev" certificate if you want that gone too.
 
 ## Permissions
 
-On first launch TouchDeck asks for:
+On first launch a **setup window** shows each permission with a button to grant it and ticks it off once it's granted. It also has a live **Trackpad** check that ticks when a touch arrives. Reopen it any time from the menu (**Setup…**).
 
 | Permission | Why |
 |---|---|
 | **Accessibility** | The active event tap that watches Control, lets Ctrl-shortcuts through, and blocks trackpad clicks and scrolls while the deck is up. Also needed to post the numpad keystrokes. |
-| **Input Monitoring** | Most likely needed for MultitouchSupport to deliver touch frames to the app. If the deck appears but ignores your fingers, check this one. |
+| **Input Monitoring** | Reading key events, so a Ctrl-shortcut always cancels the deck. (Trackpad touches arrive without it.) |
 
-Grant both in **System Settings → Privacy & Security**, then quit and relaunch TouchDeck. The app retries the event tap every 2 s, but a relaunch is the reliable path.
+The app retries the event tap every 2 s after you grant Accessibility. If something still doesn't work, click **Relaunch TouchDeck** in the setup window. To reset by hand: `tccutil reset Accessibility com.garfield.touchdeck; tccutil reset ListenEvent com.garfield.touchdeck`.
 
-> **Ad-hoc rebuilds reset the grants.** `make` signs the app ad-hoc (`codesign --sign -`), and macOS ties TCC grants to the code hash, which changes on every build. After a rebuild, TouchDeck may show as granted in System Settings and still not work. Remove it from both lists with the `−` button, relaunch, and grant again. To keep grants across rebuilds, create a self-signed code-signing certificate in Keychain Access (Certificate Assistant → Create a Certificate…, type *Code Signing*) and build with `make run SIGN_ID="Your Cert Name"`. To reset from the terminal: `tccutil reset Accessibility com.garfield.touchdeck; tccutil reset ListenEvent com.garfield.touchdeck`.
+## Development
+
+```sh
+swift build                 # debug build
+make test                   # unit tests: geometry, typing guard, touch tracking, device helpers
+make snapshot               # render the deck with fake touches to build/snapshot.png
+make logs                   # live logs (subsystem com.garfield.touchdeck)
+scripts/install.sh --debug  # run the real app (permissions need the signed, installed bundle)
+
+~/Applications/TouchDeck.app/Contents/MacOS/TouchDeck --help
+~/Applications/TouchDeck.app/Contents/MacOS/TouchDeck --list-audio   # audio devices and short names
+```
 
 ## Typing guard
 
@@ -65,8 +89,10 @@ While the deck is up, the cursor is frozen and mouse moves, clicks, scrolls, and
 |---|---|
 | `Sources/CTouch` | C target: MultitouchSupport and DisplayServices declarations, CoreAudio volume helpers. Links `-F/System/Library/PrivateFrameworks`. |
 | `Sources/TouchDeckCore` | Pure logic with no AppKit: the `Control` protocol, the `Panel` model and `NumpadPanel`, `DeckLayout` (trackpad geometry), `TypingGuard` (state machine), `TouchTracker` (fingers → slider/key events). |
-| `Sources/TouchDeck` | The app: event tap, overlay, multitouch bridge, concrete controls, key sender, menu. |
+| `Sources/TouchDeck` | The app: event tap, overlay, multitouch bridge, concrete controls, key sender, menu, setup window, permissions, login item, command-line options. |
 | `Tests/TouchDeckCoreTests` | XCTest for the core. |
+| `Resources/` | `Info.plist` |
+| `scripts/` | `install.sh`, `uninstall.sh`, `make-dev-cert.sh` |
 | `probes/` | The original feasibility probes. |
 
 To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`, and optionally `detail`, `canCycle`, `cycle` for the icon-zone button) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s.

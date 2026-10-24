@@ -83,7 +83,7 @@ final class AudioVolumeControl: Control {
         let devices = AudioDevice.all(input: input)
         guard let next = nextItem(after: AudioDevice.current(input: input), in: devices) else { return }
         if !AudioDevice.makeDefault(next, input: input) {
-            NSLog("touchdeck: could not switch \(input ? "input" : "output") to \(next.name)")
+            Log.audio.error("could not switch \(self.input ? "input" : "output", privacy: .public) to \(next.name, privacy: .public)")
         }
     }
 }

@@ -4,3 +4,7 @@ build/
 probes/mt
 probes/av
 .build/
+.swiftpm/
+
+# Local signing material
+*.p12

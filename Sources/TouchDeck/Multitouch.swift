@@ -14,6 +14,7 @@ final class Multitouch {
     var onFrame: (([TouchSample]) -> Void)?
 
     private let listeningLock = OSAllocatedUnfairLock(initialState: false)
+    private let touchSeenLock = OSAllocatedUnfairLock(initialState: false)
     fileprivate var devices: [MTDeviceRef] = []
     private var deviceList: CFMutableArray?  // keeps the devices alive
 
@@ -21,6 +22,10 @@ final class Multitouch {
         get { listeningLock.withLock { $0 } }
         set { listeningLock.withLock { $0 = newValue } }
     }
+
+    /// At least one touch has arrived since launch: proof that the framework delivers
+    /// frames to this app (shown in the setup window).
+    var touchSeen: Bool { touchSeenLock.withLock { $0 } }
 
     /// Returns the number of multitouch devices found.
     @discardableResult
@@ -38,6 +43,10 @@ final class Multitouch {
     }
 
     fileprivate func deliver(device: MTDeviceRef?, fingers: UnsafeMutablePointer<MTFinger>?, count: Int32) {
+        if count > 0, !touchSeen {
+            touchSeenLock.withLock { $0 = true }
+            Log.touch.notice("first touch frame received")
+        }
         guard listening else { return }
         // Fingers on different trackpads can share identifiers.
         let deviceIndex = devices.firstIndex { $0 == device } ?? 0

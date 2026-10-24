@@ -56,7 +56,7 @@ final class EventTap {
             // We may have missed a Control-up while disabled.
             let (control, others) = Self.modifiers(CGEventSource.flagsState(.combinedSessionState))
             apply(guardMachine.handle(.resync(control: control, others: others), at: now()))
-            NSLog("touchdeck: event tap re-enabled (\(type == .tapDisabledByTimeout ? "timeout" : "user input"))")
+            Log.tap.notice("event tap re-enabled (\(type == .tapDisabledByTimeout ? "timeout" : "user input", privacy: .public))")
             return pass
         }
         // Our own synthesized keystrokes go straight through.
