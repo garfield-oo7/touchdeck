@@ -24,7 +24,7 @@ Requires macOS 14+, Apple silicon, and the Swift toolchain (Xcode or the Command
 
 ```sh
 git clone git@github.com:garfield-oo7/touchdeck.git && cd touchdeck
-scripts/install.sh        # or: make install
+scripts/install.sh
 ```
 
 This builds a release binary with SwiftPM, wraps it in `TouchDeck.app`, signs it, installs it to `~/Applications/TouchDeck.app`, and launches it. Run it again to update. Options: `--debug`, `--no-open`.
@@ -54,15 +54,19 @@ On first launch a **setup window** shows each permission with a button to grant 
 | **Accessibility** | The active event tap that watches Control, lets Ctrl-shortcuts through, and blocks trackpad clicks and scrolls while the deck is up. Also needed to post the numpad keystrokes. |
 | **Input Monitoring** | Reading key events, so a Ctrl-shortcut always cancels the deck. (Trackpad touches arrive without it.) |
 
+If TouchDeck isn't in a list (macOS doesn't always add it to Input Monitoring on its own), click **+** under the list, press **⌘⇧G**, enter `~/Applications/TouchDeck.app`, click **Open**, and turn it on.
+
 The app retries the event tap every 2 s after you grant Accessibility. If something still doesn't work, click **Relaunch TouchDeck** in the setup window. To reset by hand: `tccutil reset Accessibility com.garfield.touchdeck; tccutil reset ListenEvent com.garfield.touchdeck`.
 
 ## Development
 
 ```sh
 swift build                 # debug build
-make test                   # unit tests: geometry, typing guard, touch tracking, device helpers
-make snapshot               # render the deck with fake touches to build/snapshot.png
-make logs                   # live logs (subsystem com.garfield.touchdeck)
+swift test                  # unit tests: geometry, typing guard, touch tracking, device helpers
+swift run TouchDeck --snapshot build/snapshot.png   # render the deck with fake touches (no permissions needed)
+
+# Live logs, including every typing-guard state change
+/usr/bin/log stream --info --predicate 'subsystem == "com.garfield.touchdeck"'
 scripts/install.sh --debug  # run the real app (permissions need the signed, installed bundle)
 
 ~/Applications/TouchDeck.app/Contents/MacOS/TouchDeck --help

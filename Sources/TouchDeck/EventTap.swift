@@ -76,7 +76,11 @@ final class EventTap {
             // cancel a pending hold; only real clicks and scrolls do.
             input = Self.gestureTypes.contains(type.rawValue) ? .mouseMove : .mouseButtonOrScroll
         }
+        let before = guardMachine.state
         let out = guardMachine.handle(input, at: now())
+        if guardMachine.state != before {
+            Log.tap.info("guard \(String(describing: before), privacy: .public) → \(String(describing: self.guardMachine.state), privacy: .public) on \(String(describing: input), privacy: .public)")
+        }
         apply(out)
         return out.swallow ? nil : pass
     }
@@ -99,7 +103,11 @@ final class EventTap {
     private func timerFired() {
         // With secure input on (password fields) the tap can't see key presses, so the
         // guard would be blind to Ctrl-shortcuts. Don't show the deck then.
+        let before = guardMachine.state
         apply(guardMachine.handle(.timer(blocked: IsSecureEventInputEnabled()), at: now()))
+        if guardMachine.state != before {
+            Log.tap.info("guard \(String(describing: before), privacy: .public) → \(String(describing: self.guardMachine.state), privacy: .public) on timer")
+        }
     }
 
     private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
