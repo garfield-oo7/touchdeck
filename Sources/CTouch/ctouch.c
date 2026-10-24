@@ -71,34 +71,49 @@ int td_audio_list_devices(bool input, bool include_virtual, uint32_t *out, int m
     return count;
 }
 
-bool td_audio_get_volume(bool input, float *volume) {
-    AudioDeviceID dev = default_device(input);
-    if (dev == kAudioObjectUnknown) return false;
+CFStringRef td_audio_copy_device_uid(uint32_t device) {
+    AudioObjectPropertyAddress a = {kAudioDevicePropertyDeviceUID, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain};
+    CFStringRef uid = NULL;
+    UInt32 sz = sizeof(uid);
+    if (AudioObjectGetPropertyData(device, &a, 0, NULL, &sz, &uid) != noErr) return NULL;
+    return uid;
+}
+
+bool td_audio_get_device_volume(uint32_t device, bool input, float *volume) {
+    if (device == kAudioObjectUnknown) return false;
     AudioObjectPropertyAddress v = {kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
         input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput,
         kAudioObjectPropertyElementMain};
     Float32 vol = 0;
     UInt32 sz = sizeof(vol);
-    if (AudioObjectGetPropertyData(dev, &v, 0, NULL, &sz, &vol) != noErr) return false;
+    if (AudioObjectGetPropertyData(device, &v, 0, NULL, &sz, &vol) != noErr) return false;
     *volume = vol;
     return true;
 }
 
-bool td_audio_set_volume(bool input, float volume) {
-    AudioDeviceID dev = default_device(input);
-    if (dev == kAudioObjectUnknown) return false;
+bool td_audio_set_device_volume(uint32_t device, bool input, float volume) {
+    if (device == kAudioObjectUnknown) return false;
     AudioObjectPropertyScope scope = input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput;
     AudioObjectPropertyAddress v = {kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope,
         kAudioObjectPropertyElementMain};
     Float32 vol = volume;
-    if (AudioObjectSetPropertyData(dev, &v, 0, NULL, sizeof(vol), &vol) != noErr) return false;
+    if (AudioObjectSetPropertyData(device, &v, 0, NULL, sizeof(vol), &vol) != noErr) return false;
     // Raising output volume should also unmute, like the volume keys do.
     if (!input && volume > 0) {
         AudioObjectPropertyAddress m = {kAudioDevicePropertyMute, scope, kAudioObjectPropertyElementMain};
         UInt32 mute = 0;
         Boolean settable = false;
-        if (AudioObjectHasProperty(dev, &m) && AudioObjectIsPropertySettable(dev, &m, &settable) == noErr && settable)
-            AudioObjectSetPropertyData(dev, &m, 0, NULL, sizeof(mute), &mute);
+        if (AudioObjectHasProperty(device, &m) && AudioObjectIsPropertySettable(device, &m, &settable) == noErr && settable)
+            AudioObjectSetPropertyData(device, &m, 0, NULL, sizeof(mute), &mute);
     }
     return true;
+}
+
+bool td_audio_get_volume(bool input, float *volume) {
+    return td_audio_get_device_volume(default_device(input), input, volume);
+}
+
+bool td_audio_set_volume(bool input, float volume) {
+    return td_audio_set_device_volume(default_device(input), input, volume);
 }

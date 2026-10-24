@@ -32,20 +32,37 @@ final class BrightnessControl: Control {
 struct AudioDevice: Equatable {
     let id: UInt32
     let name: String
+    let uid: String
+
+    var info: AudioDeviceInfo { AudioDeviceInfo(id: id, uid: uid, name: name) }
 
     static func all(input: Bool, includeVirtual: Bool = false) -> [AudioDevice] {
         var ids = [UInt32](repeating: 0, count: 64)
         let n = Int(td_audio_list_devices(input, includeVirtual, &ids, Int32(ids.count)))
-        return ids.prefix(min(n, ids.count)).map { AudioDevice(id: $0, name: name(of: $0)) }
+        return ids.prefix(min(n, ids.count)).map(make)
     }
 
     static func current(input: Bool) -> AudioDevice? {
         let id = td_audio_default_device(input)
-        return id == 0 ? nil : AudioDevice(id: id, name: name(of: id))
+        return id == 0 ? nil : make(id)
     }
 
     static func makeDefault(_ device: AudioDevice, input: Bool) -> Bool {
         td_audio_set_default_device(input, device.id)
+    }
+
+    static func volume(of id: UInt32, input: Bool) -> Double? {
+        var v: Float = 0
+        return td_audio_get_device_volume(id, input, &v) ? Double(v) : nil
+    }
+
+    @discardableResult
+    static func setVolume(_ value: Double, of id: UInt32, input: Bool) -> Bool {
+        td_audio_set_device_volume(id, input, Float(value))
+    }
+
+    private static func make(_ id: UInt32) -> AudioDevice {
+        AudioDevice(id: id, name: name(of: id), uid: td_audio_copy_device_uid(id)?.takeRetainedValue() as String? ?? "")
     }
 
     private static func name(of id: UInt32) -> String {
@@ -53,37 +70,83 @@ struct AudioDevice: Equatable {
     }
 }
 
-/// Virtual main volume of the default output device, or the input gain of the default
-/// input device (mic sensitivity). Tapping the icon switches to the next device.
-final class AudioVolumeControl: Control {
-    let name: String
-    let icon: String
-    private let input: Bool
-
-    init(input: Bool) {
-        self.input = input
-        name = input ? "Mic" : "Volume"
-        icon = input ? "mic.fill" : "speaker.wave.2.fill"
-    }
+/// Virtual main volume of the default output device. Tapping the icon switches to the
+/// next output device.
+final class OutputVolumeControl: Control {
+    let name = "Volume"
+    let icon = "speaker.wave.2.fill"
 
     func get() -> Double? {
-        var v: Float = 0
-        return td_audio_get_volume(input, &v) ? Double(v) : nil
+        AudioDevice.current(input: false).flatMap { AudioDevice.volume(of: $0.id, input: false) }
     }
 
     func set(_ value: Double) {
-        _ = td_audio_set_volume(input, Float(value))
+        if let d = AudioDevice.current(input: false) { AudioDevice.setVolume(value, of: d.id, input: false) }
     }
 
-    var detail: String? { AudioDevice.current(input: input).map { shortDeviceName($0.name) } }
+    var detail: String? { AudioDevice.current(input: false).map { shortDeviceName($0.name) } }
 
-    var canCycle: Bool { AudioDevice.all(input: input).count > 1 }
+    var canCycle: Bool { AudioDevice.all(input: false).count > 1 }
 
-    func cycle() {
-        let devices = AudioDevice.all(input: input)
-        guard let next = nextItem(after: AudioDevice.current(input: input), in: devices) else { return }
-        if !AudioDevice.makeDefault(next, input: input) {
-            Log.audio.error("could not switch \(self.input ? "input" : "output", privacy: .public) to \(next.name, privacy: .public)")
+    func cycle() -> String? {
+        switchToNext(input: false)
+        return nil
+    }
+}
+
+/// Input volume (sensitivity) of the mic Murmur records from, or of the system default
+/// input when Murmur isn't running. Tapping the icon switches the system input.
+final class MicControl: Control {
+    let name = "Mic"
+    let icon = "mic.fill"
+    private let murmur: MurmurLink
+    /// Resolved once per change (deck shown, Murmur update, device switch) rather than on
+    /// every slider write.
+    private(set) var target = MicTarget(device: nil, source: .systemDefault)
+
+    init(murmur: MurmurLink) {
+        self.murmur = murmur
+        refresh()
+    }
+
+    func refresh() {
+        target = MicTarget.resolve(murmur: murmur.status,
+                                   inputs: AudioDevice.all(input: true, includeVirtual: true).map(\.info),
+                                   systemDefault: AudioDevice.current(input: true)?.info)
+    }
+
+    func get() -> Double? {
+        target.device.flatMap { AudioDevice.volume(of: $0.id, input: true) }
+    }
+
+    func set(_ value: Double) {
+        guard let d = target.device else { return }
+        if !AudioDevice.setVolume(value, of: d.id, input: true) {
+            Log.audio.error("could not set input volume of \(d.name, privacy: .public)")
         }
     }
+
+    var detail: String? { target.device.map { shortDeviceName($0.name) } }
+
+    var isLive: Bool { target.source == .murmur && murmur.status?.isListening == true }
+
+    var canCycle: Bool { AudioDevice.all(input: true).count > 1 }
+
+    func cycle() -> String? {
+        let next = switchToNext(input: true)
+        let note = target.noteAfterSwitchingSystemInput(murmur: murmur.status, to: next?.info)
+        refresh()
+        return note
+    }
+}
+
+/// Makes the next real device the system default; returns it.
+@discardableResult
+private func switchToNext(input: Bool) -> AudioDevice? {
+    let devices = AudioDevice.all(input: input)
+    guard let next = nextItem(after: AudioDevice.current(input: input), in: devices) else { return nil }
+    if !AudioDevice.makeDefault(next, input: input) {
+        Log.audio.error("could not switch \(input ? "input" : "output", privacy: .public) to \(next.name, privacy: .public)")
+    }
+    return next
 }

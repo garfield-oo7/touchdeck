@@ -10,7 +10,7 @@ enum Snapshot {
         view.drawsBackdrop = true
 
         // One finger on the volume slider at 70%, one resting on "5", "8" just typed,
-        // mic just switched to AirPods.
+        // Murmur recording from the EarPods mic (tinted icon), note after a mic switch.
         var tracker = TouchTracker(layout: layout, panel: panel)
         let five = panel.cells.firstIndex { $0.label == "5" }!
         let fiveRect = layout.cellRect(panel.cells[five], in: panel)
@@ -22,13 +22,12 @@ enum Snapshot {
             sliders: [
                 .init(name: "Brightness", icon: "sun.max.fill", value: 0.45),
                 .init(name: "Volume", icon: "speaker.wave.2.fill", value: 0.7, detail: "EarPods", canCycle: true),
-                .init(name: "Mic", icon: "mic.fill", value: 0.6, detail: "AirPods Pro", canCycle: true),
+                .init(name: "Mic", icon: "mic.fill", value: 0.52, detail: "EarPods", canCycle: true, live: true),
             ],
             highlightedCells: tracker.highlightedCells,
             flashedCells: [panel.cells.firstIndex { $0.label == "8" }!],
-            flashedButtons: [2],
             touches: tracker.fingers.values.map(\.position),
-            hint: "Tap ⌃ to close")
+            hint: "System mic: MacBook · Murmur stays on EarPods")
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: rep)

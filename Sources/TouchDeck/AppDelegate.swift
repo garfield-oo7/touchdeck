@@ -1,8 +1,10 @@
 import AppKit
 import ApplicationServices
+import TouchDeckCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let deck = DeckController()
+    private let murmur = MurmurLink()
+    private lazy var deck = DeckController(murmur: murmur)
     private let tap = EventTap()
     private let permissions = Permissions()
     private lazy var setup = SetupWindowController(permissions: permissions) { [weak self] in self?.tap.isRunning ?? false }
@@ -21,6 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         tap.onShow = { [weak self] latched in self?.deck.show(latched: latched) }
         tap.onHide = { [weak self] in self?.deck.hide() }
+
+        murmur.onChange = { [weak self] in self?.deck.murmurChanged() }
+        _ = deck
+        murmur.start()
 
         deviceCount = Multitouch.shared.start()
         Log.app.notice("\(self.deviceCount) multitouch device(s)")
@@ -90,21 +96,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Quit TouchDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
-    /// Submenu listing every device in one direction, current one checked.
+    /// Submenu listing every device in one direction, current one checked. The
+    /// microphone menu also says which mic the slider controls.
     private func deviceMenu(_ title: String, input: Bool) -> NSMenuItem {
         let current = AudioDevice.current(input: input)
         let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         let sub = NSMenu()
-        for d in AudioDevice.all(input: input, includeVirtual: true) {
+        if input {
+            deck.mic.refresh()
+            let target = deck.mic.target
+            let name = target.device?.name ?? "none"
+            sub.addItem(disabled(target.source == .murmur ? "Slider: \(name) (Murmur's mic)" : "Slider: \(name) (system input)"))
+            if let status = murmur.status, target.source == .murmur, !status.followsSystemInput {
+                sub.addItem(disabled("Murmur keeps its own mic; choosing below changes the system input"))
+            }
+            let reset = item("Reset Slider Mic to \(Int(defaultMicSensitivity * 100))%", #selector(resetMic))
+            reset.isEnabled = target.device != nil
+            sub.addItem(reset)
+            sub.addItem(.separator())
+            sub.addItem(disabled("System input"))
+        }
+        let devices = AudioDevice.all(input: input, includeVirtual: true)
+        for d in devices {
             let i = item(d.name, #selector(selectDevice(_:)))
             i.state = d == current ? .on : .off
             i.representedObject = (d, input)
             sub.addItem(i)
         }
-        if sub.items.isEmpty { sub.addItem(disabled("No devices")) }
+        if devices.isEmpty { sub.addItem(disabled("No devices")) }
         parent.submenu = sub
         return parent
     }
+
+    @objc private func resetMic() { deck.resetMicSensitivity() }
 
     @objc private func selectDevice(_ sender: NSMenuItem) {
         guard let (device, input) = sender.representedObject as? (AudioDevice, Bool) else { return }

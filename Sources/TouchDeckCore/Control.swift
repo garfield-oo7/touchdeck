@@ -15,14 +15,20 @@ public protocol Control: AnyObject {
     var detail: String? { get }
     /// Whether tapping the icon zone under the slider does something.
     var canCycle: Bool { get }
-    /// Called when the icon zone is tapped, e.g. to switch to the next device.
-    func cycle()
+    /// Called when the icon zone is tapped, e.g. to switch to the next device. Returns a
+    /// short note to show on the deck, or nil.
+    @discardableResult
+    func cycle() -> String?
+    /// Something is using this control right now (e.g. Murmur is recording from the
+    /// mic); the deck tints the icon.
+    var isLive: Bool { get }
 }
 
 public extension Control {
     var detail: String? { nil }
     var canCycle: Bool { false }
-    func cycle() {}
+    func cycle() -> String? { nil }
+    var isLive: Bool { false }
 }
 
 /// The item after `current` in `list`, wrapping around. If `current` isn't in the list,

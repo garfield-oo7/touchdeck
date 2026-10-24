@@ -12,7 +12,14 @@ Hold **Control**, or just tap it, and your MacBook trackpad turns into a control
  ▮   ▮   ▮   │  0 0 . ⏎
 ```
 
-**Switching audio devices:** the volume and mic sliders show the active device under their icon, for example *AirPods Pro* or *MacBook*. Tap that icon zone at the bottom of the slider to switch to the next device. It cycles through every real input (or output) device, skipping virtual and aggregate ones. Dragging a slider down into the zone just takes it to 0%; only a tap that starts in the zone switches devices. The menu-bar item also has **Microphone** and **Output** submenus that list every device, virtual ones included.
+**Switching audio devices:** the volume and mic sliders show their device under the icon, for example *EarPods* or *MacBook*. Tap that icon zone at the bottom of the slider to switch the system output (or input) to the next device. It cycles through every real device, skipping virtual and aggregate ones. Dragging a slider down into the zone just takes it to 0%; only a tap that starts in the zone switches devices. The menu-bar item also has **Microphone** and **Output** submenus that list every device, virtual ones included.
+
+**Mic slider and Murmur:** if [Murmur](https://github.com/garfield-oo7/murmur) (the dictation app) is running, the mic slider controls the input volume of the mic Murmur records from, which isn't necessarily the system input. For example, Murmur may use wired EarPods while the system input is the MacBook mic. The label under the slider names that mic and follows Murmur when it switches. The icon turns red while Murmur is listening.
+- Tapping the mic zone still switches the **system** input. If Murmur's microphone setting is *System default*, Murmur follows, and so does the slider. Otherwise the deck notes it, e.g. "System mic: MacBook · Murmur stays on EarPods".
+- If Murmur isn't running, hasn't answered yet, or reports a mic that isn't connected, the slider controls the system default input as before.
+- The **Microphone** menu says which mic the slider controls.
+- TouchDeck never changes a mic's input volume by itself. Only dragging the slider, or **Microphone → Reset Slider Mic to 52%**, does. 52% is the default sensitivity TouchDeck uses wherever it needs one.
+- How it works: Murmur posts the distributed notification `io.github.garfield-oo7.Murmur.status` (userInfo: `state`, `microphoneName`, `microphoneUID`, `microphoneSetting`, `version`) whenever something changes. TouchDeck posts `io.github.garfield-oo7.Murmur.requestStatus` at launch, and again when Murmur starts, to get the current value. It matches `microphoneUID` to a CoreAudio device's `kAudioDevicePropertyDeviceUID`. No permissions are involved.
 
 **Two ways to open it:**
 - **Hold** Control: the deck shows after 200 ms and closes when you let go.
@@ -75,7 +82,8 @@ swift run TouchDeck --snapshot build/snapshot.png   # render the deck with fake 
 scripts/install.sh --debug  # run the real app (permissions need the signed, installed bundle)
 
 ~/Applications/TouchDeck.app/Contents/MacOS/TouchDeck --help
-~/Applications/TouchDeck.app/Contents/MacOS/TouchDeck --list-audio   # audio devices and short names
+~/Applications/TouchDeck.app/Contents/MacOS/TouchDeck --list-audio   # audio devices: short name, volume, UID
+~/Applications/Murmur.app/Contents/MacOS/Murmur --status              # what Murmur reports (compare the UID)
 ```
 
 ## Typing guard
@@ -97,14 +105,14 @@ While the deck is up, the cursor is frozen and mouse moves, clicks, scrolls, and
 | Path | What |
 |---|---|
 | `Sources/CTouch` | C target: MultitouchSupport and DisplayServices declarations, CoreAudio volume helpers. Links `-F/System/Library/PrivateFrameworks`. |
-| `Sources/TouchDeckCore` | Pure logic with no AppKit: the `Control` protocol, the `Panel` model and `NumpadPanel`, `DeckLayout` (trackpad geometry), `TypingGuard` (state machine), `TouchTracker` (fingers → slider/key events). |
-| `Sources/TouchDeck` | The app: event tap, overlay, multitouch bridge, concrete controls, key sender, menu, setup window, permissions, login item, command-line options. |
+| `Sources/TouchDeckCore` | Pure logic with no AppKit: the `Control` protocol, the `Panel` model and `NumpadPanel`, `DeckLayout` (trackpad geometry), `TypingGuard` (state machine), `TouchTracker` (fingers → slider/key events), `MurmurStatus` and `MicTarget` (which mic the slider controls). |
+| `Sources/TouchDeck` | The app: event tap, overlay, multitouch bridge, concrete controls, Murmur link, key sender, menu, setup window, permissions, login item, command-line options. |
 | `Tests/TouchDeckCoreTests` | XCTest for the core. |
 | `Resources/` | `Info.plist` |
 | `scripts/` | `install.sh`, `uninstall.sh`, `make-dev-cert.sh` |
 | `probes/` | The original feasibility probes. |
 
-To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`, and optionally `detail`, `canCycle`, `cycle` for the icon-zone button) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s.
+To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`, and optionally `detail`, `canCycle`, `cycle` for the icon-zone button, `isLive` for the red tint) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s.
 
 ## Feasibility probes
 
