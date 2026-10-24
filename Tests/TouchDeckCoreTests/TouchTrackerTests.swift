@@ -1,0 +1,92 @@
+import XCTest
+@testable import TouchDeckCore
+
+final class TouchTrackerTests: XCTestCase {
+    var t = TouchTracker(layout: DeckLayout(), panel: NumpadPanel())
+
+    func typedLabels(_ events: [TouchEvent]) -> [String] {
+        events.compactMap {
+            if case let .typed(cell) = $0 { return t.panel.cells[cell].label }
+            return nil
+        }
+    }
+
+    func testTapOnCellTypesOnLift() {
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 3)]), [])
+        XCTAssertEqual(t.highlightedCells.map { t.panel.cells[$0].label }, ["7"])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)]), [])
+        let events = t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 5)])
+        XCTAssertEqual(typedLabels(events), ["7"])
+        XCTAssertTrue(t.fingers.isEmpty)
+        XCTAssertTrue(t.highlightedCells.isEmpty)
+    }
+
+    func testLiftUsesLastTouchingPositionNotBreakPosition() {
+        t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)])
+        // The break-touch frame reports a position that has drifted into "4".
+        let events = t.process([TouchSample(id: 1, x: 0.5, y: 0.6, state: 5)])
+        XCTAssertEqual(typedLabels(events), ["7"])
+    }
+
+    func testFingerVanishingFromFrameCountsAsLift() {
+        t.process([TouchSample(id: 1, x: 0.66, y: 0.3, state: 4)])
+        XCTAssertEqual(typedLabels(t.process([])), ["2"])
+    }
+
+    func testSlidingBetweenCellsTypesWhereYouLift() {
+        t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)])   // 7
+        t.process([TouchSample(id: 1, x: 0.66, y: 0.95, state: 4)])  // 8
+        XCTAssertEqual(t.highlightedCells.map { t.panel.cells[$0].label }, ["8"])
+        XCTAssertEqual(typedLabels(t.process([])), ["8"])
+    }
+
+    func testPanelFingerDraggedOutOfPanelTypesNothing() {
+        t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)])
+        t.process([TouchSample(id: 1, x: 0.2, y: 0.95, state: 4)])
+        XCTAssertTrue(t.highlightedCells.isEmpty)
+        XCTAssertEqual(t.process([]), [])
+    }
+
+    func testSliderFollowsAbsoluteYAndStaysCaptured() {
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.2, y: 0.5, state: 3)]),
+                       [.slider(index: 1, value: 0.5)])
+        // Drifting sideways, even into the panel, keeps driving slider 1.
+        let e = t.process([TouchSample(id: 1, x: 0.7, y: 0.92, state: 4)])
+        XCTAssertEqual(e.count, 1)
+        guard case let .slider(index, value) = e[0] else { return XCTFail() }
+        XCTAssertEqual(index, 1)
+        XCTAssertEqual(value, 1, accuracy: 1e-9)
+        XCTAssertTrue(t.highlightedCells.isEmpty)
+        XCTAssertEqual(t.process([]), [], "lifting a slider finger types nothing")
+    }
+
+    func testFingerStartingInGapDoesNothing() {
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.44, y: 0.5, state: 4)]), [])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)]), [])
+        XCTAssertEqual(t.process([]), [])
+    }
+
+    func testHoverIsIgnored() {
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 1)]), [])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 2)]), [])
+        XCTAssertTrue(t.fingers.isEmpty)
+        XCTAssertEqual(t.process([]), [])
+    }
+
+    func testTwoFingersAtOnce() {
+        let e = t.process([
+            TouchSample(id: 1, x: 0.05, y: 0.08, state: 4),   // slider 0 at 0
+            TouchSample(id: 2, x: 0.95, y: 0.1, state: 4),    // ⏎
+        ])
+        XCTAssertEqual(e, [.slider(index: 0, value: 0)])
+        let e2 = t.process([TouchSample(id: 1, x: 0.05, y: 0.08, state: 4)])
+        XCTAssertEqual(typedLabels(e2), ["⏎"])
+        XCTAssertEqual(t.fingers.count, 1)
+    }
+
+    func testResetDropsFingersWithoutTyping() {
+        t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)])
+        t.reset()
+        XCTAssertEqual(t.process([]), [])
+    }
+}
