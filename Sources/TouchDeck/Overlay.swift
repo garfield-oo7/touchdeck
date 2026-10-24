@@ -199,7 +199,8 @@ final class DeckView: NSView {
                  font: .monospacedDigitSystemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
 
         // Icon zone: icon plus device name. When it's a button, draw it as one.
-        let zone = NSRect(x: column.minX + 12, y: pad.minY, width: column.width - 24, height: bottom - pad.minY - 8)
+        let zoneWidth = min(column.width - 24, 96)
+        let zone = NSRect(x: column.midX - zoneWidth / 2, y: pad.minY, width: zoneWidth, height: bottom - pad.minY - 8)
         if slider?.canCycle == true {
             let fill: NSColor
             if state.flashedButtons.contains(index) { fill = NSColor.controlAccentColor.withAlphaComponent(0.85) }
@@ -252,10 +253,10 @@ final class DeckView: NSView {
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 16),
                      font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
         } else if layout.sliderCount > 0, let detail = state.cellDetails[index] {   // Controls buttons only
-            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY + 9),
-                     font: .systemFont(ofSize: 16, weight: .semibold), alpha: 0.95)
-            drawText(detail, centeredAt: NSPoint(x: r.midX, y: r.midY - 12),
-                     font: .systemFont(ofSize: 12, weight: .medium), alpha: 0.6)
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY + 8),
+                     font: .systemFont(ofSize: 14, weight: .semibold), alpha: 0.95)
+            drawText(detail, centeredAt: NSPoint(x: r.midX, y: r.midY - 10),
+                     font: .systemFont(ofSize: 11, weight: .medium), alpha: 0.6)
         } else {
             // Short labels (digits) big; longer ones (app names, buttons) smaller.
             let size: CGFloat = cell.label.count <= 2 ? 26 : 13

@@ -16,11 +16,13 @@ final class ScreenLayoutTests: XCTestCase {
 
     func testControlsScreenRegions() {
         XCTAssertEqual(controls.region(at: Point(x: 0.1, y: 0.5)), .slider(0))
-        XCTAssertEqual(controls.region(at: Point(x: 0.5, y: 0.5)), .slider(2))
+        XCTAssertEqual(controls.region(at: Point(x: 0.6, y: 0.5)), .slider(2))
         XCTAssertEqual(controls.region(at: Point(x: 0.3, y: 0.05)), .sliderButton(1))
-        XCTAssertNil(controls.region(at: Point(x: 0.58, y: 0.5)), "gap between sliders and buttons")
-        XCTAssertEqual(controls.region(at: Point(x: 0.8, y: 0.6)), .panel)
-        XCTAssertEqual(controls.region(at: Point(x: 0.8, y: 0.2)), .panel)
+        XCTAssertNil(controls.region(at: Point(x: 0.72, y: 0.5)), "gap between sliders and buttons")
+        XCTAssertEqual(controls.region(at: Point(x: 0.85, y: 0.6)), .panel)
+        XCTAssertEqual(controls.region(at: Point(x: 0.85, y: 0.2)), .panel)
+        XCTAssertNil(controls.region(at: Point(x: 0.85, y: 0.05)), "buttons don't reach the bottom")
+        XCTAssertNil(controls.region(at: Point(x: 0.85, y: 0.8)), "or the strip")
         XCTAssertEqual(controls.sliderValue(y: controls.sliderY(value: 0.52)), 0.52, accuracy: 1e-9)
         XCTAssertLessThanOrEqual(controls.sliderY(value: 1), controls.sliderArea.maxY)
     }
@@ -28,10 +30,10 @@ final class ScreenLayoutTests: XCTestCase {
     func testControlsButtons() {
         let p = ControlsPanel()
         func label(_ x: Double, _ y: Double) -> String? { controls.cellIndex(at: Point(x: x, y: y), in: p).map { p.cells[$0].label } }
-        XCTAssertEqual(label(0.65, 0.80), "Switch mic")
-        XCTAssertEqual(label(0.95, 0.50), "Switch mic", "top half of the right column")
-        XCTAssertEqual(label(0.65, 0.40), "Switch speakers")
-        XCTAssertEqual(label(0.95, 0.02), "Switch speakers")
+        XCTAssertEqual(label(0.80, 0.70), "Switch mic")
+        XCTAssertEqual(label(0.99, 0.45), "Switch mic", "top half of the buttons")
+        XCTAssertEqual(label(0.80, 0.40), "Switch speakers")
+        XCTAssertEqual(label(0.99, 0.13), "Switch speakers")
         XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.nextOutput)])
         XCTAssertFalse(CellAction.command(.nextInput).closesDeck, "buttons keep the deck open")
     }
