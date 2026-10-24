@@ -48,7 +48,7 @@ enum Snapshot {
             cards: deviceCards(mic: MicTarget(device: earpods, source: .murmur), murmur: murmur,
                                systemInput: AudioDeviceInfo(id: 2, uid: "BuiltInMicrophoneDevice",
                                                             name: "MacBook Pro Microphone")),
-            cellDetails: [0: "MacBook → iPhone", 1: "EarPods → MacBook"])
+            cellDetails: [0: "MacBook → EarPods", 1: "EarPods → MacBook"])
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: rep)

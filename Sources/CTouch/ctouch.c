@@ -44,11 +44,16 @@ static bool has_streams(AudioDeviceID dev, bool input) {
     return AudioObjectGetPropertyDataSize(dev, &a, 0, NULL, &sz) == noErr && sz > 0;
 }
 
-static bool is_virtual(AudioDeviceID dev) {
+uint32_t td_audio_device_transport(uint32_t device) {
     AudioObjectPropertyAddress a = {kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal,
         kAudioObjectPropertyElementMain};
     UInt32 transport = 0, sz = sizeof(transport);
-    if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &transport) != noErr) return false;
+    if (AudioObjectGetPropertyData(device, &a, 0, NULL, &sz, &transport) != noErr) return 0;
+    return transport;
+}
+
+static bool is_virtual(AudioDeviceID dev) {
+    UInt32 transport = td_audio_device_transport(dev);
     return transport == kAudioDeviceTransportTypeVirtual || transport == kAudioDeviceTransportTypeAggregate;
 }
 

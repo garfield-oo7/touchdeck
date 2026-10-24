@@ -27,8 +27,8 @@ final class ScreenLayoutTests: XCTestCase {
     func testControlsButtons() {
         let p = ControlsPanel()
         func label(_ x: Double, _ y: Double) -> String? { controls.cellIndex(at: Point(x: x, y: y), in: p).map { p.cells[$0].label } }
-        XCTAssertEqual(label(0.65, 0.30), "Next input")
-        XCTAssertEqual(label(0.95, 0.30), "Next output")
+        XCTAssertEqual(label(0.65, 0.30), "Switch mic")
+        XCTAssertEqual(label(0.95, 0.30), "Switch speakers")
         XCTAssertEqual(label(0.80, 0.05), "Reset mic to 52%")
         XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.nextOutput), .command(.resetMic)])
         XCTAssertFalse(CellAction.command(.nextInput).closesDeck, "buttons keep the deck open")

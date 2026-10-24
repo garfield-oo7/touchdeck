@@ -173,7 +173,8 @@ final class DeckView: NSView {
     private func drawSlider(_ index: Int) {
         let slider = index < state.sliders.count ? state.sliders[index] : nil
         let column = viewRect(layout.sliderRect(index))
-        let width = min(column.width * 0.62, 64)
+        // Narrow tracks and inset icon zones leave clear gaps between the columns.
+        let width = min(column.width * 0.48, 54)
         // The track spans exactly the 0...1 range of the mapping, so the top of the fill
         // sits under the finger. Icon and percent go in the dead zones above and below.
         let bottom = pad.minY + layout.sliderY(value: 0) * pad.height
@@ -200,7 +201,7 @@ final class DeckView: NSView {
                  font: .monospacedDigitSystemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
 
         // Icon zone: icon plus device name. When it's a button, draw it as one.
-        let zone = NSRect(x: column.minX + 4, y: pad.minY, width: column.width - 8, height: bottom - pad.minY - 8)
+        let zone = NSRect(x: column.minX + 12, y: pad.minY, width: column.width - 24, height: bottom - pad.minY - 8)
         if slider?.canCycle == true {
             let fill: NSColor
             if state.flashedButtons.contains(index) { fill = NSColor.controlAccentColor.withAlphaComponent(0.85) }

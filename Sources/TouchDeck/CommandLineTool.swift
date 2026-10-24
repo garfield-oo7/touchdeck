@@ -44,7 +44,7 @@ enum CommandLineTool {
             let current = AudioDevice.current(input: input)
             let cycled = AudioDevice.all(input: input)
             print(input ? "Inputs:" : "Outputs:")
-            for d in AudioDevice.all(input: input, includeVirtual: true) {
+            for d in AudioDevice.all(input: input, includeSkipped: true) {
                 let volume = AudioDevice.volume(of: d.id, input: input).map { "\(Int(($0 * 100).rounded()))%" } ?? "n/a"
                 print("  \(d == current ? "*" : " ") \(d.name) → \"\(shortDeviceName(d.name))\"  volume \(volume)  uid \(d.uid)\(cycled.contains(d) ? "" : "  (menu only)")")
             }

@@ -33,13 +33,18 @@ struct AudioDevice: Equatable {
     let id: UInt32
     let name: String
     let uid: String
+    /// CoreAudio transport code ('usb ', 'bltn', 'ccwd' for an iPhone mic, ...).
+    let transport: UInt32
 
     var info: AudioDeviceInfo { AudioDeviceInfo(id: id, uid: uid, name: name) }
 
-    static func all(input: Bool, includeVirtual: Bool = false) -> [AudioDevice] {
+    /// Devices with streams in that direction. By default only the ones switching steps
+    /// through (no virtual, aggregate or iPhone mics); `includeSkipped` lists them all.
+    static func all(input: Bool, includeSkipped: Bool = false) -> [AudioDevice] {
         var ids = [UInt32](repeating: 0, count: 64)
-        let n = Int(td_audio_list_devices(input, includeVirtual, &ids, Int32(ids.count)))
-        return ids.prefix(min(n, ids.count)).map(make)
+        let n = Int(td_audio_list_devices(input, true, &ids, Int32(ids.count)))
+        let devices = ids.prefix(min(n, ids.count)).map(make)
+        return includeSkipped ? devices : devices.filter { DeviceSwitching.isSwitchable(transport: $0.transport) }
     }
 
     static func current(input: Bool) -> AudioDevice? {
@@ -62,7 +67,8 @@ struct AudioDevice: Equatable {
     }
 
     private static func make(_ id: UInt32) -> AudioDevice {
-        AudioDevice(id: id, name: name(of: id), uid: td_audio_copy_device_uid(id)?.takeRetainedValue() as String? ?? "")
+        AudioDevice(id: id, name: name(of: id), uid: td_audio_copy_device_uid(id)?.takeRetainedValue() as String? ?? "",
+                    transport: td_audio_device_transport(id))
     }
 
     private static func name(of id: UInt32) -> String {
@@ -112,7 +118,7 @@ final class MicControl: Control {
 
     func refresh() {
         target = MicTarget.resolve(murmur: murmur.status,
-                                   inputs: AudioDevice.all(input: true, includeVirtual: true).map(\.info),
+                                   inputs: AudioDevice.all(input: true, includeSkipped: true).map(\.info),
                                    systemDefault: AudioDevice.current(input: true)?.info)
     }
 

@@ -54,6 +54,8 @@ uint32_t td_audio_default_device(bool input);
 bool td_audio_set_default_device(bool input, uint32_t device);
 // Device name (Create rule: the caller releases it), or NULL.
 CFStringRef td_audio_copy_device_name(uint32_t device);
+// Transport type (kAudioDevicePropertyTransportType, a four-char code), or 0.
+uint32_t td_audio_device_transport(uint32_t device);
 // Persistent device UID (kAudioDevicePropertyDeviceUID; Create rule), or NULL.
 CFStringRef td_audio_copy_device_uid(uint32_t device);
 // Virtual main volume of a specific device, in the input or output scope.

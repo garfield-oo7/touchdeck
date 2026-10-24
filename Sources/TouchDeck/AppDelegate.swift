@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             sub.addItem(.separator())
             sub.addItem(disabled("System input"))
         }
-        let devices = AudioDevice.all(input: input, includeVirtual: true)
+        let devices = AudioDevice.all(input: input, includeSkipped: true)
         for d in devices {
             let i = item(d.name, #selector(selectDevice(_:)))
             i.state = d == current ? .on : .off

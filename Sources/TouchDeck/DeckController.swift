@@ -201,7 +201,7 @@ final class DeckController {
         ].compactMapValues { $0 }
     }
 
-    /// Icon zone or Next input / Next output: switch device, then show the new device,
+    /// Icon zone or Switch mic / Switch speakers: switch device, then show the new device,
     /// its level and the cards.
     private func cycle(_ index: Int) {
         pending[index] = nil   // don't write the old device's pending level to the new one
