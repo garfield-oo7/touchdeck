@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Creates a self-signed "TouchDeck Dev" code-signing identity in your login keychain.
 #
-# macOS ties privacy permissions (Accessibility, Input Monitoring) to an app's code
+# macOS ties privacy permissions (Accessibility) to an app's code
 # signature. Ad-hoc signatures change on every build, so permissions silently stop
 # working after a rebuild. Signing with one stable local identity keeps them.
 #

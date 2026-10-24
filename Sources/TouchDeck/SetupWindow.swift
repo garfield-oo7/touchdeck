@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// First-run setup: the two permissions plus a live trackpad check.
+/// First-run setup: the Accessibility permission plus a live trackpad check.
 final class SetupWindowController {
     private var window: NSWindow?
     private let permissions: Permissions
@@ -52,15 +52,9 @@ private struct SetupView: View {
 
             SetupRow(icon: "accessibility", title: "Accessibility",
                      detail: tapIsRunning ? "Watching the Control key." :
-                        "Lets TouchDeck watch the Control key, block the cursor while the deck is up, and type numpad keys.",
+                        "Lets TouchDeck watch the Control key and other keys (so Ctrl-shortcuts never open the deck), block the cursor while the deck is up, and type numpad keys.",
                      isDone: permissions.accessibility && tapIsRunning) {
                 Button("Open Settings") { permissions.requestAccessibility() }
-            }
-
-            SetupRow(icon: "keyboard", title: "Input Monitoring",
-                     detail: "Lets TouchDeck notice key presses while Control is held, so Ctrl-shortcuts never open the deck.",
-                     isDone: permissions.inputMonitoring) {
-                Button("Open Settings") { permissions.requestInputMonitoring() }
             }
 
             SetupRow(icon: "hand.point.up.left", title: "Trackpad",

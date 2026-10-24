@@ -12,8 +12,8 @@ enum SingleInstance {
         return false
     }
 
-    /// Quits and starts again once this process has gone. Input Monitoring in particular
-    /// often only takes effect after a relaunch.
+    /// Quits and starts again once this process has gone, for when a permission change
+    /// hasn't taken effect in the running process.
     static func relaunch() {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")

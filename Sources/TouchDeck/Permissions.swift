@@ -1,23 +1,21 @@
 import AppKit
 import ApplicationServices
-import CoreGraphics
 import Observation
 
-/// Accessibility (the active event tap and posting keys) and Input Monitoring (reading
-/// key events). MultitouchSupport needs neither: touches arrive without them.
+/// Accessibility is the only permission: it covers the active event tap (including key
+/// events; TCC answers Input Monitoring checks from the Accessibility grant, so the app
+/// never gets its own Input Monitoring row) and posting keys. MultitouchSupport needs
+/// nothing: touches arrive without it.
 @Observable
 final class Permissions {
     private(set) var accessibility = AXIsProcessTrusted()
-    private(set) var inputMonitoring = CGPreflightListenEventAccess()
 
-    var allGranted: Bool { accessibility && inputMonitoring }
+    var allGranted: Bool { accessibility }
 
-    /// Neither permission has a change notification; callers poll this.
+    /// There is no change notification; callers poll this.
     func refresh() {
         let ax = AXIsProcessTrusted()
         if ax != accessibility { accessibility = ax }
-        let im = CGPreflightListenEventAccess()
-        if im != inputMonitoring { inputMonitoring = im }
     }
 
     /// The first request shows the system alert and adds TouchDeck to the list. After
@@ -31,24 +29,13 @@ final class Permissions {
         }
     }
 
-    func requestInputMonitoring() {
-        if UserDefaults.standard.bool(forKey: "askedForInputMonitoring") {
-            open(.inputMonitoring)
-        } else {
-            UserDefaults.standard.set(true, forKey: "askedForInputMonitoring")
-            CGRequestListenEventAccess()
-        }
-    }
-
-    /// Shows the system prompts on the very first launch only.
+    /// Shows the system prompt on the very first launch only.
     func requestMissingOnce() {
         if !accessibility, !UserDefaults.standard.bool(forKey: "askedForAccessibility") { requestAccessibility() }
-        if !inputMonitoring, !UserDefaults.standard.bool(forKey: "askedForInputMonitoring") { requestInputMonitoring() }
     }
 
     enum Pane: String {
         case accessibility = "Privacy_Accessibility"
-        case inputMonitoring = "Privacy_ListenEvent"
     }
 
     func open(_ pane: Pane) {

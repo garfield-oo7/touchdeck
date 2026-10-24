@@ -61,7 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let ax = AXIsProcessTrusted()
-        let listen = CGPreflightListenEventAccess()
 
         let status: String
         if tap.isRunning { status = "Hold Control to show the deck" }
@@ -76,7 +75,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addItem(item("\(ax ? "✓" : "✗") Accessibility…", #selector(openAccessibility)))
-        menu.addItem(item("\(listen ? "✓" : "✗") Input Monitoring…", #selector(openInputMonitoring)))
         menu.addItem(item("Setup…", #selector(showSetup)))
         menu.addItem(.separator())
 
@@ -122,8 +120,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openAccessibility() { permissions.open(.accessibility) }
-
-    @objc private func openInputMonitoring() { permissions.open(.inputMonitoring) }
 
     @objc private func showSetup() { setup.show() }
 

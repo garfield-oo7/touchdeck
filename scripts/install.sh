@@ -6,9 +6,9 @@
 #   scripts/install.sh --no-open    # don't launch afterwards
 #
 # The app is installed at a fixed path and signed with a stable local identity so macOS
-# keeps its Accessibility and Input Monitoring grants across rebuilds. It uses
+# keeps its Accessibility grant across rebuilds. It uses
 # "TouchDeck Dev" (scripts/make-dev-cert.sh), else an existing "Murmur Dev", else
-# TOUCHDECK_SIGN_IDENTITY if set. Without one it signs ad-hoc, and the permissions have
+# TOUCHDECK_SIGN_IDENTITY if set. Without one it signs ad-hoc, and the permission has
 # to be granted again after every build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -63,7 +63,7 @@ if [[ -n "$identity" ]] && has_identity "$identity"; then
   sign_as="$identity"
 else
   echo "⚠︎ no signing identity (run scripts/make-dev-cert.sh); signing ad-hoc."
-  echo "  Accessibility and Input Monitoring will need re-granting after each build."
+  echo "  Accessibility will need re-granting after each build."
   sign_as="-"
 fi
 codesign --force --options runtime --timestamp=none --identifier "$BUNDLE_ID" --sign "$sign_as" "$app"
@@ -91,15 +91,13 @@ ditto "$app" "$DEST"
 # can register afresh.
 new_requirement=$(designated_requirement "$DEST")
 if [[ -n "$old_requirement" && "$old_requirement" != "$new_requirement" ]]; then
-  echo "→ code requirement changed; resetting TouchDeck's permission records"
+  echo "→ code requirement changed; resetting TouchDeck's permission record"
   echo "  was: ${old_requirement#designated => }"
   echo "  now: ${new_requirement#designated => }"
   tccutil reset Accessibility "$BUNDLE_ID" >/dev/null 2>&1 || true
-  tccutil reset ListenEvent "$BUNDLE_ID" >/dev/null 2>&1 || true
-  # Let the app show the system prompts again; that re-adds it with the new requirement.
+  # Let the app show the system prompt again; that re-adds it with the new requirement.
   defaults delete "$BUNDLE_ID" askedForAccessibility 2>/dev/null || true
-  defaults delete "$BUNDLE_ID" askedForInputMonitoring 2>/dev/null || true
-  echo "  Re-grant both in the TouchDeck setup window."
+  echo "  Re-grant Accessibility in the TouchDeck setup window."
 fi
 defaults write "$BUNDLE_ID" installedRequirement -string "$new_requirement"
 

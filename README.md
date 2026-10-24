@@ -35,7 +35,7 @@ TouchDeck lives in the menu bar (slider icon, or a warning triangle while it is 
 
 macOS ties privacy permissions to the app's code signature. An ad-hoc signature changes with every build, so grants would silently stop working after each rebuild, even though System Settings still shows them as on. So the install script signs every build with one local certificate. It uses `$TOUCHDECK_SIGN_IDENTITY` if set, otherwise **"TouchDeck Dev"** if you have it, otherwise an existing **"Murmur Dev"** identity (from the Murmur project). If none exists, it offers to create "TouchDeck Dev" (`scripts/make-dev-cert.sh`, which asks for your Mac password once). Without a certificate it signs ad-hoc, and you have to re-grant after every update.
 
-The script also remembers the signature it last installed. If that changes (for example, ad-hoc → certificate, or Murmur Dev → TouchDeck Dev), it clears TouchDeck's stale Accessibility and Input Monitoring records so the app can ask again.
+The script also remembers the signature it last installed. If that changes (for example, ad-hoc → certificate, or Murmur Dev → TouchDeck Dev), it clears TouchDeck's stale Accessibility record so the app can ask again.
 
 ## Uninstall
 
@@ -47,16 +47,17 @@ It quits TouchDeck, removes the login item, the app, its settings, and its priva
 
 ## Permissions
 
-On first launch a **setup window** shows each permission with a button to grant it and ticks it off once it's granted. It also has a live **Trackpad** check that ticks when a touch arrives. Reopen it any time from the menu (**Setup…**).
+On first launch a **setup window** shows the permission with a button to grant it and ticks it off once it's granted. It also has a live **Trackpad** check that ticks when a touch arrives. Reopen it any time from the menu (**Setup…**).
 
 | Permission | Why |
 |---|---|
-| **Accessibility** | The active event tap that watches Control, lets Ctrl-shortcuts through, and blocks trackpad clicks and scrolls while the deck is up. Also needed to post the numpad keystrokes. |
-| **Input Monitoring** | Reading key events, so a Ctrl-shortcut always cancels the deck. (Trackpad touches arrive without it.) |
+| **Accessibility** (newer macOS calls the list *Device Control and Data Access*) | The active event tap that watches Control and other keys (so a Ctrl-shortcut always cancels the deck), and blocks trackpad clicks and scrolls while the deck is up. Also needed to post the numpad keystrokes. |
 
-If TouchDeck isn't in a list (macOS doesn't always add it to Input Monitoring on its own), click **+** under the list, press **⌘⇧G**, enter `~/Applications/TouchDeck.app`, click **Open**, and turn it on.
+TouchDeck does not need **Input Monitoring**: key events are covered by the Accessibility grant (on macOS 27 the app gets no Input Monitoring row at all). Trackpad touches arrive without any permission.
 
-The app retries the event tap every 2 s after you grant Accessibility. If something still doesn't work, click **Relaunch TouchDeck** in the setup window. To reset by hand: `tccutil reset Accessibility com.garfield.touchdeck; tccutil reset ListenEvent com.garfield.touchdeck`.
+If TouchDeck isn't in the Accessibility list, click **+** under the list, press **⌘⇧G**, enter `~/Applications/TouchDeck.app`, click **Open**, and turn it on.
+
+The app retries the event tap every 2 s after you grant Accessibility. If something still doesn't work, click **Relaunch TouchDeck** in the setup window. To reset by hand: `tccutil reset Accessibility com.garfield.touchdeck`.
 
 ## Development
 
