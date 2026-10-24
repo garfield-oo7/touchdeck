@@ -36,7 +36,7 @@ On first launch TouchDeck asks for:
 | Permission | Why |
 |---|---|
 | **Accessibility** | The active event tap that watches Control, lets Ctrl-shortcuts through, and blocks trackpad clicks and scrolls while the deck is up. Also needed to post the numpad keystrokes. |
-| **Input Monitoring** | Reading global key events. MultitouchSupport may need it too on newer macOS. |
+| **Input Monitoring** | Most likely needed for MultitouchSupport to deliver touch frames to the app. If the deck appears but ignores your fingers, check this one. |
 
 Grant both in **System Settings → Privacy & Security**, then quit and relaunch TouchDeck. The app retries the event tap every 2 s, but a relaunch is the reliable path.
 
@@ -52,7 +52,7 @@ The overlay must never get in the way of normal typing:
 - A click or scroll before the deck appears cancels it, so Ctrl-click still opens context menus. Moving the pointer doesn't cancel it.
 - While secure input is on (password fields), the deck doesn't appear, because the tap can't see key presses then.
 - The overlay is a non-activating, click-through panel that never takes focus, so typed digits land in the app you're using.
-- Synthesized keystrokes have every modifier flag cleared (so the app gets `5`, not Ctrl-5) and are tagged so the event tap ignores them.
+- Synthesized keystrokes have every modifier flag cleared (so the app gets `5`, not Ctrl-5) and are tagged so the event tap ignores them. They are posted at the session level (`KeySender.send`). If an app still receives Ctrl-5, try `.cghidEventTap` there.
 
 While the deck is up, the cursor is frozen and mouse moves, clicks, scrolls, and trackpad gestures are swallowed. This applies to every pointing device, not just the trackpad.
 
@@ -85,4 +85,5 @@ clang probes/mt.c -o probes/mt -F/System/Library/PrivateFrameworks -framework Mu
 
 - Brightness only controls the built-in display.
 - Pointer events from external mice are also blocked while the deck is up.
+- Pinch, rotate, and swipe gestures may still reach the frontmost app while the deck is up. The tap is at HID level, where those gesture events may not exist yet.
 - Slider values are read when the deck opens. Changes made elsewhere while it is open aren't shown.
