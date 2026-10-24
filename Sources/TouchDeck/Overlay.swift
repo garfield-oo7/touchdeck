@@ -7,10 +7,17 @@ struct DeckState {
         var name: String
         var icon: String
         var value: Double?
+        /// Shown under the icon (e.g. the active device).
+        var detail: String? = nil
+        /// The icon zone is a button (tap to switch device).
+        var canCycle = false
     }
     var sliders: [Slider] = []
     var highlightedCells: Set<Int> = []
     var flashedCells: Set<Int> = []
+    /// Slider icon zones under a finger, and ones just tapped.
+    var pressedButtons: Set<Int> = []
+    var flashedButtons: Set<Int> = []
     var touches: [Point] = []
 }
 
@@ -155,13 +162,36 @@ final class DeckView: NSView {
         drawText(text, centeredAt: NSPoint(x: column.midX, y: (top + pad.maxY) / 2 + 2),
                  font: .monospacedDigitSystemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
 
+        // Icon zone: icon plus device name. When it's a button, draw it as one.
+        let zone = NSRect(x: column.minX + 4, y: pad.minY, width: column.width - 8, height: bottom - pad.minY - 8)
+        if slider?.canCycle == true {
+            let fill: NSColor
+            if state.flashedButtons.contains(index) { fill = NSColor.controlAccentColor.withAlphaComponent(0.85) }
+            else if state.pressedButtons.contains(index) { fill = NSColor.white.withAlphaComponent(0.38) }
+            else { fill = NSColor.white.withAlphaComponent(0.08) }
+            fill.setFill()
+            NSBezierPath(roundedRect: zone, xRadius: 12, yRadius: 12).fill()
+        }
+        let hasDetail = slider?.detail != nil
+        let iconCenter = NSPoint(x: zone.midX, y: hasDetail ? zone.midY + 8 : zone.midY)
         if let icon = slider?.icon,
            let image = NSImage(systemSymbolName: icon, accessibilityDescription: slider?.name)?
             .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold)) {
             let tinted = image.tinted(.white.withAlphaComponent(slider?.value == nil ? 0.35 : 0.9))
             let s = tinted.size
-            let center = NSPoint(x: column.midX, y: (pad.minY + bottom) / 2 - 2)
-            tinted.draw(in: NSRect(x: center.x - s.width / 2, y: center.y - s.height / 2, width: s.width, height: s.height))
+            tinted.draw(in: NSRect(x: iconCenter.x - s.width / 2, y: iconCenter.y - s.height / 2, width: s.width, height: s.height))
+        }
+        if let detail = slider?.detail {
+            let para = NSMutableParagraphStyle()
+            para.alignment = .center
+            para.lineBreakMode = .byTruncatingTail
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 10, weight: .medium),
+                .foregroundColor: NSColor.white.withAlphaComponent(0.75),
+                .paragraphStyle: para,
+            ]
+            (detail as NSString).draw(in: NSRect(x: zone.minX + 4, y: zone.midY - 20, width: zone.width - 8, height: 14),
+                                      withAttributes: attrs)
         }
     }
 

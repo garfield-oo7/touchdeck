@@ -13,7 +13,10 @@ final class DeckLayoutTests: XCTestCase {
         XCTAssertEqual(layout.region(at: Point(x: 0.0, y: 0.5)), .slider(0))
         XCTAssertEqual(layout.region(at: Point(x: 0.13, y: 0.5)), .slider(0))
         XCTAssertEqual(layout.region(at: Point(x: 0.15, y: 0.5)), .slider(1))
-        XCTAssertEqual(layout.region(at: Point(x: 0.41, y: 0.0)), .slider(2))
+        XCTAssertEqual(layout.region(at: Point(x: 0.41, y: 0.2)), .slider(2))
+        XCTAssertEqual(layout.region(at: Point(x: 0.41, y: 0.0)), .sliderButton(2))
+        XCTAssertEqual(layout.region(at: Point(x: 0.05, y: 0.15)), .sliderButton(0))
+        XCTAssertEqual(layout.region(at: Point(x: 0.05, y: 0.16)), .slider(0))
         XCTAssertNil(layout.region(at: Point(x: 0.44, y: 0.5)), "gap between sliders and panel")
         XCTAssertEqual(layout.region(at: Point(x: 0.46, y: 0.5)), .panel)
         XCTAssertEqual(layout.region(at: Point(x: 1.0, y: 1.0)), .panel, "far corner is inside")
@@ -21,8 +24,9 @@ final class DeckLayoutTests: XCTestCase {
 
     func testSliderValueClampsInMargins() {
         XCTAssertEqual(layout.sliderValue(y: 0), 0)
-        XCTAssertEqual(layout.sliderValue(y: 0.08), 0, accuracy: 1e-9)
-        XCTAssertEqual(layout.sliderValue(y: 0.5), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(layout.sliderValue(y: 0.10), 0, "icon zone clamps to 0")
+        XCTAssertEqual(layout.sliderValue(y: 0.16), 0, accuracy: 1e-9)
+        XCTAssertEqual(layout.sliderValue(y: 0.54), 0.5, accuracy: 1e-9)
         XCTAssertEqual(layout.sliderValue(y: 0.92), 1, accuracy: 1e-9)
         XCTAssertEqual(layout.sliderValue(y: 1), 1)
         XCTAssertEqual(layout.sliderValue(y: -0.2), 0)

@@ -3,6 +3,8 @@
 public struct DeckLayout: Equatable {
     public enum Region: Equatable {
         case slider(Int)
+        /// The icon zone at the bottom of a slider column.
+        case sliderButton(Int)
         case panel
     }
 
@@ -11,18 +13,23 @@ public struct DeckLayout: Equatable {
     public var sliderArea: Rect
     /// Right part of the trackpad, holding the panel grid.
     public var panelArea: Rect
-    /// Dead zone at the top and bottom of a slider: the very edges of the trackpad are
-    /// hard to reach, so value 0 sits `sliderMargin` above the bottom and 1 the same below the top.
-    public var sliderMargin: Double
+    /// Zone above the slider track (shows the percent). The very top edge of the
+    /// trackpad is hard to reach, so value 1 sits this far below it.
+    public var sliderTopMargin: Double
+    /// Zone below the track: the icon, the device name, and a tap target (`sliderButton`).
+    /// Value 0 sits at its top edge.
+    public var sliderBottomMargin: Double
 
     public init(sliderCount: Int = 3,
                 sliderArea: Rect = Rect(x: 0, y: 0, width: 0.42, height: 1),
                 panelArea: Rect = Rect(x: 0.46, y: 0, width: 0.54, height: 1),
-                sliderMargin: Double = 0.08) {
+                sliderTopMargin: Double = 0.08,
+                sliderBottomMargin: Double = 0.16) {
         self.sliderCount = sliderCount
         self.sliderArea = sliderArea
         self.panelArea = panelArea
-        self.sliderMargin = sliderMargin
+        self.sliderTopMargin = sliderTopMargin
+        self.sliderBottomMargin = sliderBottomMargin
     }
 
     public func sliderRect(_ index: Int) -> Rect {
@@ -35,7 +42,7 @@ public struct DeckLayout: Equatable {
         if sliderArea.contains(p) {
             let w = sliderArea.width / Double(sliderCount)
             let i = min(sliderCount - 1, max(0, Int((p.x - sliderArea.x) / w)))
-            return .slider(i)
+            return p.y < sliderArea.y + sliderBottomMargin ? .sliderButton(i) : .slider(i)
         }
         if panelArea.contains(p) { return .panel }
         return nil
@@ -43,15 +50,15 @@ public struct DeckLayout: Equatable {
 
     /// Absolute mapping: the finger's height sets the value.
     public func sliderValue(y: Double) -> Double {
-        let lo = sliderArea.y + sliderMargin
-        let span = sliderArea.height - 2 * sliderMargin
-        return clamp01((y - lo) / span)
+        clamp01((y - sliderY(value: 0)) / sliderTrackHeight)
     }
 
     /// Height (in trackpad space) that corresponds to a slider value. Inverse of `sliderValue`.
     public func sliderY(value: Double) -> Double {
-        sliderArea.y + sliderMargin + clamp01(value) * (sliderArea.height - 2 * sliderMargin)
+        sliderArea.y + sliderBottomMargin + clamp01(value) * sliderTrackHeight
     }
+
+    private var sliderTrackHeight: Double { sliderArea.height - sliderTopMargin - sliderBottomMargin }
 
     public func cellRect(_ cell: PanelCell, in panel: Panel) -> Rect {
         let cw = panelArea.width / Double(panel.columns)

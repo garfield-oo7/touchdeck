@@ -18,6 +18,8 @@ public enum TouchEvent: Equatable {
     case slider(index: Int, value: Double)
     /// The finger lifted inside this cell (index into `panel.cells`).
     case typed(cell: Int)
+    /// The finger lifted inside the icon zone of this slider.
+    case sliderButton(index: Int)
 }
 
 /// Turns raw multitouch frames into deck events.
@@ -25,9 +27,14 @@ public enum TouchEvent: Equatable {
 /// Each finger is captured by whatever it first touched: a slider finger keeps driving
 /// that slider even if it drifts sideways, and a panel finger types the cell it is over
 /// when it lifts (using its last touching position, not the noisy break-touch one).
+///
+/// The icon zone under a slider is a button only for sliders in `buttons`; elsewhere a
+/// touch there drives the slider (to 0) as usual. Dragging a slider finger down into the
+/// zone just clamps the slider at 0.
 public struct TouchTracker {
     public enum Capture: Equatable {
         case slider(Int)
+        case sliderButton(Int)
         case panel
         case none
     }
@@ -39,11 +46,22 @@ public struct TouchTracker {
 
     public let layout: DeckLayout
     public let panel: Panel
+    /// Sliders whose icon zone acts as a button.
+    public let buttons: Set<Int>
     public private(set) var fingers: [Int: Finger] = [:]
 
-    public init(layout: DeckLayout, panel: Panel) {
+    public init(layout: DeckLayout, panel: Panel, buttons: Set<Int> = []) {
         self.layout = layout
         self.panel = panel
+        self.buttons = buttons
+    }
+
+    /// Slider buttons currently under the finger that pressed them.
+    public var pressedButtons: Set<Int> {
+        Set(fingers.values.compactMap { f in
+            if case let .sliderButton(i) = f.capture, layout.region(at: f.position) == .sliderButton(i) { return i }
+            return nil
+        })
     }
 
     /// Cells currently under a panel finger (for highlighting).
@@ -85,12 +103,16 @@ public struct TouchTracker {
     private func capture(at p: Point) -> Capture {
         switch layout.region(at: p) {
         case let .slider(i): return .slider(i)
+        case let .sliderButton(i): return buttons.contains(i) ? .sliderButton(i) : .slider(i)
         case .panel: return .panel
         case nil: return .none
         }
     }
 
     private func lift(_ f: Finger) -> [TouchEvent] {
+        if case let .sliderButton(i) = f.capture {
+            return layout.region(at: f.position) == .sliderButton(i) ? [.sliderButton(index: i)] : []
+        }
         guard f.capture == .panel, let cell = layout.cellIndex(at: f.position, in: panel) else { return [] }
         return [.typed(cell: cell)]
     }

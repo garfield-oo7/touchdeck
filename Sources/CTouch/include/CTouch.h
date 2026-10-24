@@ -45,4 +45,14 @@ int DisplayServicesSetBrightness(CGDirectDisplayID display, float brightness);
 bool td_audio_get_volume(bool input, float *volume);
 bool td_audio_set_volume(bool input, float volume);
 
+// Device selection. IDs are AudioObjectIDs (UInt32).
+// Fills `out` with up to `max` devices that have streams in the given direction and
+// returns how many there are. Virtual and aggregate devices are skipped unless
+// `include_virtual` is set.
+int td_audio_list_devices(bool input, bool include_virtual, uint32_t *out, int max);
+uint32_t td_audio_default_device(bool input);
+bool td_audio_set_default_device(bool input, uint32_t device);
+// Device name (Create rule: the caller releases it), or NULL.
+CFStringRef td_audio_copy_device_name(uint32_t device);
+
 #endif

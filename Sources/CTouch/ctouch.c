@@ -15,6 +15,62 @@ static AudioDeviceID default_device(bool input) {
     return dev;
 }
 
+uint32_t td_audio_default_device(bool input) {
+    return default_device(input);
+}
+
+bool td_audio_set_default_device(bool input, uint32_t device) {
+    AudioObjectPropertyAddress a = {
+        input ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice,
+        kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+    AudioDeviceID dev = device;
+    return AudioObjectSetPropertyData(kAudioObjectSystemObject, &a, 0, NULL, sizeof(dev), &dev) == noErr;
+}
+
+CFStringRef td_audio_copy_device_name(uint32_t device) {
+    AudioObjectPropertyAddress a = {kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain};
+    CFStringRef name = NULL;
+    UInt32 sz = sizeof(name);
+    if (AudioObjectGetPropertyData(device, &a, 0, NULL, &sz, &name) != noErr) return NULL;
+    return name;
+}
+
+static bool has_streams(AudioDeviceID dev, bool input) {
+    AudioObjectPropertyAddress a = {kAudioDevicePropertyStreams,
+        input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput,
+        kAudioObjectPropertyElementMain};
+    UInt32 sz = 0;
+    return AudioObjectGetPropertyDataSize(dev, &a, 0, NULL, &sz) == noErr && sz > 0;
+}
+
+static bool is_virtual(AudioDeviceID dev) {
+    AudioObjectPropertyAddress a = {kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain};
+    UInt32 transport = 0, sz = sizeof(transport);
+    if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &transport) != noErr) return false;
+    return transport == kAudioDeviceTransportTypeVirtual || transport == kAudioDeviceTransportTypeAggregate;
+}
+
+int td_audio_list_devices(bool input, bool include_virtual, uint32_t *out, int max) {
+    AudioObjectPropertyAddress a = {kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain};
+    UInt32 sz = 0;
+    if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &a, 0, NULL, &sz) != noErr) return 0;
+    int n = (int)(sz / sizeof(AudioDeviceID));
+    AudioDeviceID all[n > 0 ? n : 1];
+    if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &a, 0, NULL, &sz, all) != noErr) return 0;
+    n = (int)(sz / sizeof(AudioDeviceID));
+    int count = 0;
+    for (int i = 0; i < n; i++) {
+        if (!has_streams(all[i], input)) continue;
+        if (!include_virtual && is_virtual(all[i])) continue;
+        if (count < max) out[count] = all[i];
+        count++;
+    }
+    return count;
+}
+
 bool td_audio_get_volume(bool input, float *volume) {
     AudioDeviceID dev = default_device(input);
     if (dev == kAudioObjectUnknown) return false;

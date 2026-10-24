@@ -9,7 +9,8 @@ enum Snapshot {
         view.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
         view.drawsBackdrop = true
 
-        // One finger on the volume slider at 70%, one resting on "5", "8" just typed.
+        // One finger on the volume slider at 70%, one resting on "5", "8" just typed,
+        // mic just switched to AirPods.
         var tracker = TouchTracker(layout: layout, panel: panel)
         let five = panel.cells.firstIndex { $0.label == "5" }!
         let fiveRect = layout.cellRect(panel.cells[five], in: panel)
@@ -20,11 +21,12 @@ enum Snapshot {
         view.state = DeckState(
             sliders: [
                 .init(name: "Brightness", icon: "sun.max.fill", value: 0.45),
-                .init(name: "Volume", icon: "speaker.wave.2.fill", value: 0.7),
-                .init(name: "Mic", icon: "mic.fill", value: nil),
+                .init(name: "Volume", icon: "speaker.wave.2.fill", value: 0.7, detail: "EarPods", canCycle: true),
+                .init(name: "Mic", icon: "mic.fill", value: 0.6, detail: "AirPods Pro", canCycle: true),
             ],
             highlightedCells: tracker.highlightedCells,
             flashedCells: [panel.cells.firstIndex { $0.label == "8" }!],
+            flashedButtons: [2],
             touches: tracker.fingers.values.map(\.position))
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }

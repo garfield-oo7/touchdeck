@@ -10,4 +10,37 @@ public protocol Control: AnyObject {
     /// Current value, or nil if it can't be read (no device, unsupported display, ...).
     func get() -> Double?
     func set(_ value: Double)
+
+    /// Short status shown under the icon, such as the active audio device.
+    var detail: String? { get }
+    /// Whether tapping the icon zone under the slider does something.
+    var canCycle: Bool { get }
+    /// Called when the icon zone is tapped, e.g. to switch to the next device.
+    func cycle()
+}
+
+public extension Control {
+    var detail: String? { nil }
+    var canCycle: Bool { false }
+    func cycle() {}
+}
+
+/// The item after `current` in `list`, wrapping around. If `current` isn't in the list,
+/// the first item. Nil only for an empty list.
+public func nextItem<T: Equatable>(after current: T?, in list: [T]) -> T? {
+    guard !list.isEmpty else { return nil }
+    guard let current, let i = list.firstIndex(of: current) else { return list[0] }
+    return list[(i + 1) % list.count]
+}
+
+/// Shortens audio device names to fit under a slider:
+/// "Garfield's AirPods Pro" → "AirPods Pro", "MacBook Pro Microphone" → "MacBook".
+public func shortDeviceName(_ name: String) -> String {
+    if let r = name.range(of: "AirPods") { return String(name[r.lowerBound...]) }
+    if name.hasPrefix("MacBook") { return "MacBook" }
+    var s = name
+    for suffix in [" Microphone", " Speakers", " Speaker"] where s.hasSuffix(suffix) && s.count > suffix.count {
+        s.removeLast(suffix.count)
+    }
+    return s
 }

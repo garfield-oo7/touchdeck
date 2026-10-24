@@ -12,6 +12,8 @@ Hold **Control** and your MacBook trackpad turns into a control deck. A transluc
  ▮   ▮   ▮   │  0 0 . ⏎
 ```
 
+**Switching audio devices:** the volume and mic sliders show the active device under their icon, for example *AirPods Pro* or *MacBook*. Tap that icon zone at the bottom of the slider to switch to the next device. It cycles through every real input (or output) device, skipping virtual and aggregate ones. Dragging a slider down into the zone just takes it to 0%; only a tap that starts in the zone switches devices. The menu-bar item also has **Microphone** and **Output** submenus that list every device, virtual ones included.
+
 Let go of Control to dismiss it. The panels are meant to be swapped out, so the numpad is only the first one.
 
 ![deck snapshot](docs/snapshot.png)
@@ -25,6 +27,7 @@ make run        # build release, assemble build/TouchDeck.app, ad-hoc sign, (re)
 make test       # unit tests for geometry, typing guard, and touch tracking
 make snapshot   # render the deck with fake touches to build/snapshot.png
 make stop       # quit a running copy
+.build/out/Products/Release/TouchDeck --list-audio   # show audio devices and their short names
 ```
 
 TouchDeck lives in the menu bar (slider icon, or a warning triangle while it is waiting for permissions). The menu shows its status, whether each permission is granted, shortcuts to the matching System Settings pages, and Quit.
@@ -66,7 +69,7 @@ While the deck is up, the cursor is frozen and mouse moves, clicks, scrolls, and
 | `Tests/TouchDeckCoreTests` | XCTest for the core. |
 | `probes/` | The original feasibility probes. |
 
-To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s.
+To change the third slider (for example, to trackpad tracking speed), write a class conforming to `Control` (`name`, `icon`, `get`, `set`, and optionally `detail`, `canCycle`, `cycle` for the icon-zone button) and swap it into `DeckController.controls`. To add a panel, conform to `Panel` with a grid of `PanelCell`s.
 
 ## Feasibility probes
 

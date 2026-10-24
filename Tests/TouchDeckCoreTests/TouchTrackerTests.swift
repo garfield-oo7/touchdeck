@@ -48,7 +48,7 @@ final class TouchTrackerTests: XCTestCase {
     }
 
     func testSliderFollowsAbsoluteYAndStaysCaptured() {
-        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.2, y: 0.5, state: 3)]),
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 3)]),
                        [.slider(index: 1, value: 0.5)])
         // Drifting sideways, even into the panel, keeps driving slider 1.
         let e = t.process([TouchSample(id: 1, x: 0.7, y: 0.92, state: 4)])
@@ -87,6 +87,35 @@ final class TouchTrackerTests: XCTestCase {
     func testResetDropsFingersWithoutTyping() {
         t.process([TouchSample(id: 1, x: 0.5, y: 0.95, state: 4)])
         t.reset()
+        XCTAssertEqual(t.process([]), [])
+    }
+
+    func testIconZoneTapFiresButtonForButtonSliders() {
+        t = TouchTracker(layout: DeckLayout(), panel: NumpadPanel(), buttons: [2])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.35, y: 0.05, state: 4)]), [], "no slider change")
+        XCTAssertEqual(t.pressedButtons, [2])
+        XCTAssertEqual(t.process([]), [.sliderButton(index: 2)])
+        XCTAssertTrue(t.pressedButtons.isEmpty)
+    }
+
+    func testIconZoneTapCancelledByDraggingOut() {
+        t = TouchTracker(layout: DeckLayout(), panel: NumpadPanel(), buttons: [2])
+        t.process([TouchSample(id: 1, x: 0.35, y: 0.05, state: 4)])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.35, y: 0.5, state: 4)]), [], "button finger never drives the slider")
+        XCTAssertTrue(t.pressedButtons.isEmpty)
+        XCTAssertEqual(t.process([]), [])
+    }
+
+    func testIconZoneOnSliderWithoutButtonSetsZero() {
+        t = TouchTracker(layout: DeckLayout(), panel: NumpadPanel(), buttons: [2])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.05, y: 0.05, state: 4)]), [.slider(index: 0, value: 0)])
+        XCTAssertEqual(t.process([]), [])
+    }
+
+    func testSliderDraggedIntoIconZoneClampsAndDoesNotTap() {
+        t = TouchTracker(layout: DeckLayout(), panel: NumpadPanel(), buttons: [2])
+        t.process([TouchSample(id: 1, x: 0.35, y: 0.5, state: 4)])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.35, y: 0.02, state: 4)]), [.slider(index: 2, value: 0)])
         XCTAssertEqual(t.process([]), [])
     }
 }

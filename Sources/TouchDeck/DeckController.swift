@@ -8,7 +8,7 @@ final class DeckController {
     let controls: [Control] = [BrightnessControl(), AudioVolumeControl(input: false), AudioVolumeControl(input: true)]
 
     private lazy var overlay = OverlayPanel(layout: layout, panel: panel)
-    private lazy var tracker = TouchTracker(layout: layout, panel: panel)
+    private lazy var tracker = TouchTracker(layout: layout, panel: panel, buttons: buttonSliders())
     private var state = DeckState()
     private(set) var isShowing = false
 
@@ -25,8 +25,9 @@ final class DeckController {
     func show() {
         guard !isShowing else { return }
         isShowing = true
-        tracker.reset()
-        state = DeckState(sliders: controls.map { .init(name: $0.name, icon: $0.icon, value: $0.get()) })
+        // Devices may have come or gone since last time (AirPods connected, ...).
+        tracker = TouchTracker(layout: layout, panel: panel, buttons: buttonSliders())
+        state = DeckState(sliders: controls.map(sliderState))
         applied = [:]
         overlay.deckView.state = state
         overlay.present()
@@ -56,6 +57,8 @@ final class DeckController {
                 guard index < controls.count else { continue }
                 state.sliders[index].value = value
                 pending[index] = value
+            case let .sliderButton(index):
+                cycle(index)
             case let .typed(cell):
                 KeySender.send(panel.cells[cell].key)
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
@@ -63,8 +66,34 @@ final class DeckController {
             }
         }
         state.highlightedCells = tracker.highlightedCells
+        state.pressedButtons = tracker.pressedButtons
         state.touches = tracker.fingers.values.map(\.position)
         overlay.deckView.state = state
+    }
+
+    private func buttonSliders() -> Set<Int> {
+        Set(controls.indices.filter { controls[$0].canCycle })
+    }
+
+    private func sliderState(_ c: Control) -> DeckState.Slider {
+        .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, canCycle: c.canCycle)
+    }
+
+    /// Tapped the icon zone: switch device, then show the new device and its level.
+    private func cycle(_ index: Int) {
+        pending[index] = nil   // don't write the old device's pending level to the new one
+        controls[index].cycle()
+        applied[index] = nil
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        state.flashedButtons.insert(index)
+        overlay.deckView.state = state
+        // CoreAudio applies the default-device change asynchronously.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self else { return }
+            self.state.flashedButtons.remove(index)
+            if self.isShowing { self.state.sliders[index] = self.sliderState(self.controls[index]) }
+            self.overlay.deckView.state = self.state
+        }
     }
 
     private func flush() {

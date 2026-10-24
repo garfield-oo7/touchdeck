@@ -75,10 +75,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if deviceCount == 0 { menu.addItem(disabled("No trackpad found")) }
         menu.addItem(.separator())
 
+        menu.addItem(deviceMenu("Microphone", input: true))
+        menu.addItem(deviceMenu("Output", input: false))
+        menu.addItem(.separator())
+
         menu.addItem(item("\(ax ? "✓" : "✗") Accessibility…", #selector(openAccessibility)))
         menu.addItem(item("\(listen ? "✓" : "✗") Input Monitoring…", #selector(openInputMonitoring)))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit TouchDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    /// Submenu listing every device in one direction, current one checked.
+    private func deviceMenu(_ title: String, input: Bool) -> NSMenuItem {
+        let current = AudioDevice.current(input: input)
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        for d in AudioDevice.all(input: input, includeVirtual: true) {
+            let i = item(d.name, #selector(selectDevice(_:)))
+            i.state = d == current ? .on : .off
+            i.representedObject = (d, input)
+            sub.addItem(i)
+        }
+        if sub.items.isEmpty { sub.addItem(disabled("No devices")) }
+        parent.submenu = sub
+        return parent
+    }
+
+    @objc private func selectDevice(_ sender: NSMenuItem) {
+        guard let (device, input) = sender.representedObject as? (AudioDevice, Bool) else { return }
+        _ = AudioDevice.makeDefault(device, input: input)
     }
 
     private func disabled(_ title: String) -> NSMenuItem {
