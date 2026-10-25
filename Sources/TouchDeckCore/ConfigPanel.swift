@@ -133,23 +133,9 @@ public enum DevPad {
         Claude   | @app           | app Claude
         Terminal | @app           | app Terminal
 
-        # T3 Code: these type into the focused T3 window (the message box for prompts).
-        Continue | play.fill            | send Continue where you left off.
-        Retry    | arrow.clockwise      | send Try again.
-        Fable    | sparkles             | send Get Fable to look at this and recommend a fix. Report what it finds.
-        Review   | checkmark.shield     | send Use GPT-6.1 Sol in fast mode to review the current changes. Report findings before changing anything.
-        New      | plus.bubble          | keys cmd+shift+o
-        Model    | cpu                  | keys cmd+shift+m
-        Compact  | arrow.down.right.and.arrow.up.left | send /compact ; keys return
-        Push     | arrow.up.circle      | send Commit the current changes and push them to the remote.
-
         # More ideas:
         # T3 Mac   | laptopcomputer | safari http://localhost:3773/
         # T3 Box   | server.rack    | safari http://100.70.46.2:3773/
-        # Advisor  | lightbulb      | send /advisor
-        # Tests    | testtube.2     | send Run the relevant tests and report any failures.
-        # Settle   | checkmark.circle | keys cmd+shift+s
-        # Palette  | command        | keys cmd+k
         # SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
         # Murmur   | @app           | app Murmur
         """

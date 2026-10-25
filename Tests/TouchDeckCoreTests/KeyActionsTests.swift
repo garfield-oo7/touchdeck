@@ -32,13 +32,4 @@ final class KeyActionsTests: XCTestCase {
         XCTAssertFalse(CellAction.key(KeyStroke(keyCode: 0x35)).closesDeck, "plain keys keep it open")
         XCTAssertTrue(CellAction.key(KeyStroke(keyCode: 0x2E, modifiers: [.command, .shift])).closesDeck)
     }
-
-    func testDefaultT3Buttons() {
-        let (panel, errors) = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText)
-        XCTAssertEqual(errors, [])
-        let compact = panel.cells.first { $0.label == "Compact" }
-        XCTAssertEqual(compact?.action, .sequence([.send("/compact"), .key(KeyStroke(keyCode: 0x24))]))
-        XCTAssertEqual(panel.cells.first { $0.label == "Model" }?.action,
-                       .key(KeyStroke(keyCode: 0x2E, modifiers: [.command, .shift])))
-    }
 }
