@@ -42,6 +42,12 @@ public enum TouchEvent: Equatable {
 /// The icon zone under a slider is a button only for sliders in `buttons`; elsewhere a
 /// touch there drives the slider (to 0) as usual. Dragging a slider finger down into the
 /// zone just clamps the slider at 0.
+///
+/// Sliders belong to a single finger. One lands a moment before the other in a
+/// two-finger swipe, so a slider finger only takes hold after resting `sliderDelay` or
+/// moving `sliderEngageDistance` up or down while alone. Once two or more fingers are
+/// down, slider fingers let go, and a slider that took hold in the last
+/// `sliderRevertWindow` goes back to where it was.
 public struct TouchTracker {
     public enum Capture: Equatable {
         case slider(Int)
@@ -59,6 +65,12 @@ public struct TouchTracker {
         public var cell: Int? = nil
         public var cellSince: TimeInterval = 0
         public var repeatsSent = 0
+        /// Slider fingers: where and when it landed, whether it has taken hold of the
+        /// slider yet, and the slider's value before it did.
+        public var landed: Point = Point(x: 0, y: 0)
+        public var landedAt: TimeInterval = 0
+        public var engaged = false
+        public var valueBefore: Double? = nil
     }
 
     /// Changing screens swaps the layout; see `switchScreen`.
@@ -78,6 +90,14 @@ public struct TouchTracker {
     private var swipeAnchor: [Int: Point] = [:]
     /// One swipe per gesture: set when it fires, cleared when every finger is up.
     private var swipeFired = false
+
+    /// Slider hold: see the type's comment.
+    public var sliderDelay: TimeInterval = 0.1
+    public var sliderEngageDistance = 0.04
+    public var sliderRevertWindow: TimeInterval = 0.6
+    /// Last known slider values, so a cancelled touch can put them back. The app sets
+    /// these when the deck opens or a device changes; the tracker updates them as it goes.
+    public var sliderValues: [Int: Double] = [:]
 
     /// Key-repeat timing; the app sets these from the system keyboard settings.
     public var repeatDelay: TimeInterval = 0.4
@@ -141,7 +161,8 @@ public struct TouchTracker {
         for s in frame {
             seen.insert(s.id)
             if s.isTouching {
-                var f = fingers[s.id] ?? Finger(capture: capture(at: s.position), position: s.position)
+                var f = fingers[s.id] ?? Finger(capture: capture(at: s.position), position: s.position,
+                                                landed: s.position, landedAt: now)
                 f.position = s.position
                 if f.capture == .panel {
                     let cell = layout.cellIndex(at: s.position, in: panel)
@@ -152,9 +173,6 @@ public struct TouchTracker {
                     }
                 }
                 fingers[s.id] = f
-                if case let .slider(i) = f.capture {
-                    events.append(.slider(index: i, value: layout.sliderValue(y: s.position.y)))
-                }
             } else if s.isLifting, let f = fingers.removeValue(forKey: s.id) {
                 events += lift(f)
             }
@@ -163,8 +181,40 @@ public struct TouchTracker {
         for id in fingers.keys where !seen.contains(id) {
             events += lift(fingers.removeValue(forKey: id)!)
         }
+        events += releaseSlidersIfSeveralFingers(at: now)
         events += detectSwipe()
         return events + tick(at: now)
+    }
+
+    /// Two or more fingers are a gesture, not a slider drag.
+    private mutating func releaseSlidersIfSeveralFingers(at now: TimeInterval) -> [TouchEvent] {
+        guard fingers.count >= 2 else { return [] }
+        var events: [TouchEvent] = []
+        for (id, f) in fingers {
+            guard case let .slider(i) = f.capture else { continue }
+            if f.engaged, now - f.landedAt <= sliderRevertWindow, let before = f.valueBefore {
+                sliderValues[i] = before
+                events.append(.slider(index: i, value: before))
+            }
+            fingers[id]?.capture = .none
+        }
+        return events
+    }
+
+    /// A lone slider finger: take hold once it has rested or moved enough, then follow it.
+    private mutating func driveSliders(at now: TimeInterval) -> [TouchEvent] {
+        guard fingers.count == 1, let (id, f) = fingers.first, case let .slider(i) = f.capture else { return [] }
+        if !f.engaged {
+            let rested = now - f.landedAt + 1e-6 >= sliderDelay
+            let moved = abs(f.position.y - f.landed.y) >= sliderEngageDistance
+            guard rested || moved else { return [] }
+            fingers[id]?.engaged = true
+            fingers[id]?.valueBefore = sliderValues[i]
+        }
+        let value = layout.sliderValue(y: f.position.y)
+        guard sliderValues[i] != value || !f.engaged else { return [] }
+        sliderValues[i] = value
+        return [.slider(index: i, value: value)]
     }
 
     private mutating func detectSwipe() -> [TouchEvent] {
@@ -197,7 +247,8 @@ public struct TouchTracker {
 
     /// Key repeats that are due. Call regularly (frames may stop while a finger rests).
     public mutating func tick(at now: TimeInterval) -> [TouchEvent] {
-        var events: [TouchEvent] = []
+        // Sliders run here too, so a finger resting still takes hold after the delay.
+        var events = driveSliders(at: now)
         for (id, f) in fingers {
             guard f.capture == .panel, let cell = f.cell, panel.cells[cell].repeats else { continue }
             let held = now - f.cellSince + 1e-6   // tolerate float error at exact boundaries
@@ -222,7 +273,14 @@ public struct TouchTracker {
         }
     }
 
-    private func lift(_ f: Finger) -> [TouchEvent] {
+    private mutating func lift(_ f: Finger) -> [TouchEvent] {
+        // A quick tap on a slider (alone the whole time, or it would have been released)
+        // sets it where it lifted.
+        if case let .slider(i) = f.capture, !f.engaged {
+            let value = layout.sliderValue(y: f.position.y)
+            sliderValues[i] = value
+            return [.slider(index: i, value: value)]
+        }
         if case let .sliderButton(i) = f.capture {
             return layout.region(at: f.position) == .sliderButton(i) ? [.sliderButton(index: i)] : []
         }

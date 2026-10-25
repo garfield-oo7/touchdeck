@@ -99,7 +99,7 @@ final class SwipeTests: XCTestCase {
         c.process([TouchSample(id: 1, x: 0.1, y: 0.3, state: 4), TouchSample(id: 2, x: 0.3, y: 0.3, state: 4)])
         let e = c.process([TouchSample(id: 1, x: 0.12, y: 0.7, state: 4), TouchSample(id: 2, x: 0.32, y: 0.7, state: 4)])
         XCTAssertFalse(e.contains(.swipe(next: true)) || e.contains(.swipe(next: false)))
-        XCTAssertEqual(e.count, 2, "both sliders still move")
+        XCTAssertEqual(e, [], "two fingers never move sliders")
     }
 
     func testOneFingerDragIsNotASwipe() {
@@ -118,7 +118,8 @@ final class SwipeTests: XCTestCase {
         t.switchScreen(layout: .controlsScreen(tabCount: 3), panel: ControlsPanel(), buttons: [1, 2])
         XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.1, y: 0.5, state: 4)]), [], "doesn't grab a slider")
         XCTAssertEqual(t.process([]), [])
-        XCTAssertEqual(t.process([TouchSample(id: 3, x: 0.1, y: 0.5, state: 4)]).count, 1, "new fingers work")
+        t.process([TouchSample(id: 3, x: 0.1, y: 0.5, state: 4)], at: 0)
+        XCTAssertEqual(t.tick(at: 0.2).count, 1, "new fingers work")
     }
 }
 

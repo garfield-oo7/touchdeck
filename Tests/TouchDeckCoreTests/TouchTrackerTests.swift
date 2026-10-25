@@ -48,6 +48,7 @@ final class TouchTrackerTests: XCTestCase {
     }
 
     func testSliderFollowsAbsoluteYAndStaysCaptured() {
+        t.sliderDelay = 0
         XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 3)]),
                        [.slider(index: 1, value: 0.5)])
         // Drifting sideways, even into the panel, keeps driving slider 1.
@@ -78,10 +79,12 @@ final class TouchTrackerTests: XCTestCase {
             TouchSample(id: 1, x: 0.05, y: 0.08, state: 4),   // slider 0 at 0
             TouchSample(id: 2, x: 0.95, y: 0.1, state: 4),    // ⏎
         ])
-        XCTAssertEqual(e, [.slider(index: 0, value: 0)])
+        XCTAssertEqual(e, [], "two fingers never move a slider")
         let e2 = t.process([TouchSample(id: 1, x: 0.05, y: 0.08, state: 4)])
-        XCTAssertEqual(typedLabels(e2), ["⏎"])
+        XCTAssertEqual(typedLabels(e2), ["⏎"], "a panel finger still types")
         XCTAssertEqual(t.fingers.count, 1)
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.05, y: 0.5, state: 4)], at: 1), [],
+                       "the slider finger stays released")
     }
 
     func testResetDropsFingersWithoutTyping() {
@@ -108,8 +111,8 @@ final class TouchTrackerTests: XCTestCase {
 
     func testIconZoneOnSliderWithoutButtonSetsZero() {
         t = TouchTracker(layout: DeckLayout(), panel: NumpadPanel(), buttons: [2])
-        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.05, y: 0.05, state: 4)]), [.slider(index: 0, value: 0)])
-        XCTAssertEqual(t.process([]), [])
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.05, y: 0.05, state: 4)]), [])
+        XCTAssertEqual(t.process([]), [.slider(index: 0, value: 0)], "a quick tap sets it on lift")
     }
 
     func testSliderDraggedIntoIconZoneClampsAndDoesNotTap() {
@@ -117,6 +120,52 @@ final class TouchTrackerTests: XCTestCase {
         t.process([TouchSample(id: 1, x: 0.35, y: 0.5, state: 4)])
         XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.35, y: 0.02, state: 4)]), [.slider(index: 2, value: 0)])
         XCTAssertEqual(t.process([]), [])
+    }
+
+    // MARK: Slider hold (two-finger swipes start with one finger)
+
+    func testSliderWaitsForTheDelay() {
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 4)], at: 0), [])
+        XCTAssertEqual(t.tick(at: 0.05), [])
+        XCTAssertEqual(t.tick(at: 0.1), [.slider(index: 1, value: 0.5)], "a resting finger takes hold")
+        XCTAssertEqual(t.tick(at: 0.2), [], "no repeats while it rests")
+    }
+
+    func testVerticalMoveTakesHoldAtOnce() {
+        t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 4)], at: 0)
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.2, y: 0.62, state: 4)], at: 0.02).count, 1)
+    }
+
+    func testSidewaysMoveAloneDoesNotTakeHold() {
+        t.process([TouchSample(id: 1, x: 0.05, y: 0.54, state: 4)], at: 0)
+        XCTAssertEqual(t.process([TouchSample(id: 1, x: 0.25, y: 0.55, state: 4)], at: 0.03), [])
+    }
+
+    func testSecondFingerBeforeTheDelayLeavesTheSliderAlone() {
+        t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 4)], at: 0)
+        let e = t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 4),
+                           TouchSample(id: 2, x: 0.35, y: 0.5, state: 4)], at: 0.04)
+        XCTAssertEqual(e, [])
+        XCTAssertEqual(t.process([], at: 0.3), [], "lifting after a gesture sets nothing")
+    }
+
+    func testSecondFingerSoonAfterPutsTheSliderBack() {
+        t.sliderValues = [1: 0.3]
+        t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 4)], at: 0)
+        XCTAssertEqual(t.tick(at: 0.15), [.slider(index: 1, value: 0.5)])
+        let e = t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 4),
+                           TouchSample(id: 2, x: 0.35, y: 0.5, state: 4)], at: 0.3)
+        XCTAssertEqual(e, [.slider(index: 1, value: 0.3)])
+        XCTAssertEqual(t.sliderValues[1], 0.3)
+    }
+
+    func testSecondFingerLongAfterStopsButKeepsTheValue() {
+        t.sliderValues = [1: 0.3]
+        t.process([TouchSample(id: 1, x: 0.2, y: 0.54, state: 4)], at: 0)
+        t.tick(at: 0.15)
+        let e = t.process([TouchSample(id: 1, x: 0.2, y: 0.8, state: 4),
+                           TouchSample(id: 2, x: 0.35, y: 0.5, state: 4)], at: 2)
+        XCTAssertEqual(e, [])
     }
 
     // MARK: Key repeat (⌫ at x 0.95, y 0.95)

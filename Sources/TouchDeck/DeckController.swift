@@ -49,6 +49,7 @@ final class DeckController {
             applied[micIndex] = nil
         }
         state.sliders[micIndex] = sliderState(mic)
+        syncTrackerSliders()
         refreshDeviceInfo()
         overlay.deckView.state = state
     }
@@ -66,6 +67,7 @@ final class DeckController {
         tracker.repeatInterval = max(0.02, NSEvent.keyRepeatInterval)
         mic.refresh()
         state = DeckState(sliders: controls.map(sliderState))
+        syncTrackerSliders()
         state.tabs = store.screens.map(\.name)
         state.selectedTab = screenIndex
         refreshDeviceInfo()
@@ -155,6 +157,7 @@ final class DeckController {
         let forward = index > screenIndex
         screenIndex = index
         tracker.switchScreen(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
+        syncTrackerSliders()
         overlay.deckView.setScreen(layout: screen.layout, panel: screen.panel, direction: forward)
         state.selectedTab = index
         state.highlightedCells = []
@@ -215,6 +218,7 @@ final class DeckController {
             if self.isShowing {
                 self.mic.refresh()
                 self.state.sliders = self.controls.map(self.sliderState)
+                self.syncTrackerSliders()
                 self.refreshDeviceInfo()
             }
             self.overlay.deckView.state = self.state
@@ -242,7 +246,15 @@ final class DeckController {
         pending[micIndex] = nil
         applied[micIndex] = defaultMicSensitivity
         state.sliders[micIndex] = sliderState(mic)
+        syncTrackerSliders()
         overlay.deckView.state = state
+    }
+
+    /// What the tracker puts back when a slider touch turns out to be a swipe.
+    private func syncTrackerSliders() {
+        var values: [Int: Double] = [:]
+        for (i, slider) in state.sliders.enumerated() { values[i] = slider.value }
+        tracker.sliderValues = values
     }
 
     private func flush() {
