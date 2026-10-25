@@ -25,8 +25,8 @@ public enum TouchEvent: Equatable {
     case sliderButton(index: Int)
     /// The finger lifted on this tab of the panel strip.
     case tab(index: Int)
-    /// Two fingers swiped sideways: go to the next screen (fingers moved left) or the
-    /// previous one (moved right).
+    /// Two fingers swiped sideways: go to the screen on the right (fingers moved right)
+    /// or the one on the left (moved left).
     case swipe(next: Bool)
 }
 
@@ -242,7 +242,7 @@ public struct TouchTracker {
         guard abs(dx) >= swipeDistance, abs(dx) >= swipeRatio * abs(dy) else { return [] }
         swipeFired = true
         cancelAll()
-        return [.swipe(next: dx < 0)]
+        return [.swipe(next: dx > 0)]
     }
 
     /// Key repeats that are due. Call regularly (frames may stop while a finger rests).

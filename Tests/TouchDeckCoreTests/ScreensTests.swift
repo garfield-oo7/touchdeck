@@ -67,24 +67,24 @@ final class SwipeTests: XCTestCase {
         [TouchSample(id: 1, x: x, y: y1, state: 4), TouchSample(id: 2, x: x + 0.05, y: y2, state: 4)]
     }
 
-    func testTwoFingersLeftIsNext() {
+    func testTwoFingersLeftIsPrevious() {
         XCTAssertEqual(t.process(two(0.7)), [])
         XCTAssertEqual(t.process(two(0.62)), [], "not far enough yet")
-        XCTAssertEqual(t.process(two(0.55)), [.swipe(next: true)])
+        XCTAssertEqual(t.process(two(0.55)), [.swipe(next: false)])
     }
 
-    func testTwoFingersRightIsPrevious() {
+    func testTwoFingersRightIsNext() {
         t.process(two(0.3))
-        XCTAssertEqual(t.process(two(0.45)), [.swipe(next: false)])
+        XCTAssertEqual(t.process(two(0.45)), [.swipe(next: true)])
     }
 
     func testOneSwipePerGesture() {
         t.process(two(0.7))
-        XCTAssertEqual(t.process(two(0.5)), [.swipe(next: true)])
+        XCTAssertEqual(t.process(two(0.5)), [.swipe(next: false)])
         XCTAssertEqual(t.process(two(0.2)), [], "keeps going: still one swipe")
         t.process([])
         t.process(two(0.7))
-        XCTAssertEqual(t.process(two(0.5)), [.swipe(next: true)], "a new gesture can swipe again")
+        XCTAssertEqual(t.process(two(0.5)), [.swipe(next: false)], "a new gesture can swipe again")
     }
 
     func testSwipeCancelsTheCellsUnderTheFingers() {
