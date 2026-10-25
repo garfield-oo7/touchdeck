@@ -56,9 +56,11 @@ final class ConfigPanelTests: XCTestCase {
     func testDefaultDevPadParsesCleanly() {
         let (p, errors) = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText)
         XCTAssertEqual(errors, [])
-        XCTAssertEqual(p.cells.map(\.label), ["T3", "Cursor", "Claude", "Terminal"])
-        XCTAssertEqual(p.columns, 2)
-        XCTAssertEqual(p.rows, 2)
+        XCTAssertEqual(p.cells.map(\.label), ["T3", "Cursor", "Claude", "Terminal",
+                                               "Continue", "Retry", "Fable", "Review",
+                                               "New", "Model", "Compact", "Push"])
+        XCTAssertEqual(p.columns, 4)
+        XCTAssertEqual(p.rows, 3)
         XCTAssertEqual(p.cells[0].action, .sequence([.safari("http://localhost:3773/"),
                                                      .safari("http://100.70.46.2:3773/")]))
         XCTAssertEqual(p.cells[0].icon, "@app:T3 Code (Nightly)")

@@ -8,7 +8,8 @@ import Foundation
 ///
 /// Fields: label, icon, action. The icon is an SF Symbol name, `@app` for the icon of
 /// the app an `app` cell opens, `@app:NAME` for another app's icon, or "-" for none. Actions: `safari URL`, `url URL`,
-/// `app NAME-OR-BUNDLE-ID-OR-PATH`, `shell COMMAND`. Several actions run in order when
+/// `app NAME-OR-BUNDLE-ID-OR-PATH`, `shell COMMAND`, `type TEXT`, `send TEXT` (types it,
+/// then Return), `keys SHORTCUT` (`cmd+k`, `esc`, `shift+tab`). Several actions run in order when
 /// joined with `;` (each part must start with an action name). Cells fill the grid left to right,
 /// top to bottom: 2 columns for up to 4 cells, 3 for up to 9, else 4 (max 16).
 public struct ConfigPanel: Panel {
@@ -79,7 +80,7 @@ public struct ConfigPanel: Panel {
     static func parseAction(_ s: String) -> CellAction? {
         // Split on ";" only where an action name follows, so URLs and most shell
         // commands keep their semicolons.
-        let pieces = s.replacingOccurrences(of: #";\s*(?=(?i:safari|url|app|shell)\s)"#, with: "\u{1F}",
+        let pieces = s.replacingOccurrences(of: #";\s*(?=(?i:safari|url|app|shell|type|send|keys)\s)"#, with: "\u{1F}",
                                             options: .regularExpression)
             .split(separator: "\u{1F}").map { $0.trimmingCharacters(in: .whitespaces) }
         if pieces.count > 1 {
@@ -99,6 +100,9 @@ public struct ConfigPanel: Panel {
         case "url": return .url(arg)
         case "app": return .app(arg)
         case "shell": return .shell(arg)
+        case "type": return .type(arg)
+        case "send": return .send(arg)
+        case "keys": return KeyNames.parse(arg).map(CellAction.key)
         default: return nil
         }
     }
@@ -119,6 +123,9 @@ public enum DevPad {
         #   url URL      open in the default browser
         #   app NAME     open or bring forward an app (name, bundle id or path)
         #   shell CMD    run a shell command in the background
+        #   type TEXT    type text into the front app
+        #   send TEXT    type text, then press Return (slash commands, prompts)
+        #   keys KEYS    press a shortcut: cmd+k, esc, shift+tab, cmd+shift+o
         # Changes apply the next time the deck opens.
 
         T3       | @app:T3 Code (Nightly) | safari http://localhost:3773/ ; safari http://100.70.46.2:3773/
@@ -126,12 +133,24 @@ public enum DevPad {
         Claude   | @app           | app Claude
         Terminal | @app           | app Terminal
 
+        # T3 Code: these type into the focused T3 window (the message box for prompts).
+        Continue | play.fill            | send Continue where you left off.
+        Retry    | arrow.clockwise      | send Try again.
+        Fable    | sparkles             | send Get Fable to look at this and recommend a fix. Report what it finds.
+        Review   | checkmark.shield     | send Use GPT-6.1 Sol in fast mode to review the current changes. Report findings before changing anything.
+        New      | plus.bubble          | keys cmd+shift+o
+        Model    | cpu                  | keys cmd+shift+m
+        Compact  | arrow.down.right.and.arrow.up.left | send /compact ; keys return
+        Push     | arrow.up.circle      | send Commit the current changes and push them to the remote.
+
         # More ideas:
         # T3 Mac   | laptopcomputer | safari http://localhost:3773/
         # T3 Box   | server.rack    | safari http://100.70.46.2:3773/
-        # Ghostty  | @app           | app Ghostty
+        # Advisor  | lightbulb      | send /advisor
+        # Tests    | testtube.2     | send Run the relevant tests and report any failures.
+        # Settle   | checkmark.circle | keys cmd+shift+s
+        # Palette  | command        | keys cmd+k
         # SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
-        # T3 App   | @app           | app T3 Code (Nightly)
         # Murmur   | @app           | app Murmur
         """
 }

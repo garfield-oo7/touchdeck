@@ -10,6 +10,17 @@ enum ActionRunner {
         case let .key(key):
             KeySender.send(key)
             done()
+        case let .type(text):
+            KeySender.type(text)
+            done()
+        case let .send(text):
+            KeySender.type(text)
+            // Give the page a moment to take the text (and any slash-command menu to
+            // open) before Return.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                KeySender.send(KeyStroke(keyCode: KeyCode.returnKey))
+                done()
+            }
         case let .safari(url):
             openInSafari(url, done: done)
         case let .url(string):
@@ -24,7 +35,13 @@ enum ActionRunner {
             done()   // handled by DeckController, which owns the controls
         case let .sequence(actions):
             guard let first = actions.first else { return done() }
-            run(first) { run(.sequence(Array(actions.dropFirst())), done: done) }
+            let rest = Array(actions.dropFirst())
+            run(first) {
+                // Let the page react (open a slash-command menu, take the text) before
+                // the next keystroke.
+                guard let next = rest.first, next.typesKeys else { return run(.sequence(rest), done: done) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { run(.sequence(rest), done: done) }
+            }
         }
     }
 
@@ -113,5 +130,14 @@ enum ActionRunner {
     private static func fail(_ message: String) {
         Log.app.error("\(message, privacy: .public)")
         NSSound.beep()
+    }
+}
+
+private extension CellAction {
+    var typesKeys: Bool {
+        switch self {
+        case .key, .type, .send: return true
+        default: return false
+        }
     }
 }

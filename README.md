@@ -14,7 +14,10 @@ Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a gl
 - **Controls:**
   - Slide a finger up or down a column to set brightness, volume or mic level.
   - **Switch mic** and **Switch speakers** move to the next mic or output, and show which one is next. Tapping the device name under a slider does the same. iPhone (Continuity) mics and virtual devices are skipped; the menu bar lists them all.
-- **Dev:** tap **T3** to open T3 Code on the Mac and on the dev box in Safari, or tap **Cursor**, **Claude** or **Terminal** to open that app. The deck closes afterwards.
+- **Dev:**
+  - Top row: tap **T3** to open T3 Code on the Mac and on the dev box in Safari, or **Cursor**, **Claude** or **Terminal** to open that app.
+  - T3 rows (with T3 in front): **Continue**, **Retry**, **Fable** (ask Fable to look), **Review** (GPT-6.1 Sol review), **Compact** and **Push** type a message and send it. **New** (⌘⇧O) starts a thread and **Model** (⌘⇧M) opens the model picker.
+  - The deck closes afterwards.
 - **Numpad:** lift your finger on a key to type it. Rest on **⌫** to keep deleting.
 
 Ctrl-shortcuts (Ctrl-C, Ctrl-click, …) keep working: they never open the deck. While the deck is up, the cursor stays still and clicks are ignored.
@@ -40,10 +43,11 @@ Menu bar → **Edit Dev Pad…** opens a text file. One button per line:
 # label  | icon                   | action
 T3       | @app:T3 Code (Nightly) | safari http://localhost:3773/ ; safari http://100.70.46.2:3773/
 Cursor   | @app                   | app Cursor
-SSH Box  | terminal.fill          | shell open -na Ghostty --args -e ssh lostcase
+Continue | play.fill              | send Continue where you left off.
+Model    | cpu                    | keys cmd+shift+m
 ```
 
-- **Actions:** `safari URL` (reuses an open tab), `url URL`, `app NAME`, `shell COMMAND`. Join several with `;`.
+- **Actions:** `safari URL` (reuses an open tab), `url URL`, `app NAME`, `shell COMMAND`, `type TEXT`, `send TEXT` (types it, then Return), `keys SHORTCUT` (`cmd+shift+m`, `esc`). Join several with `;`.
 - **Icons:** an [SF Symbol](https://developer.apple.com/sf-symbols/) name, `@app` (the app's own icon), `@app:NAME`, or `-` for none.
 - The next time the deck opens, it uses the new file.
 

@@ -1,10 +1,21 @@
+/// Modifier keys held for a synthesized keystroke (⌘K, ⇧⇥, …).
+public struct KeyModifiers: OptionSet, Equatable {
+    public let rawValue: UInt8
+    public init(rawValue: UInt8) { self.rawValue = rawValue }
+    public static let command = KeyModifiers(rawValue: 1)
+    public static let shift = KeyModifiers(rawValue: 2)
+    public static let option = KeyModifiers(rawValue: 4)
+    public static let control = KeyModifiers(rawValue: 8)
+}
+
 /// A keystroke to synthesize. Core stays free of CoreGraphics, so this is just the
-/// macOS virtual key code plus whether it is a keypad key.
+/// macOS virtual key code, whether it is a keypad key, and any modifiers.
 public struct KeyStroke: Equatable {
     public var keyCode: UInt16
     public var numericPad: Bool
-    public init(keyCode: UInt16, numericPad: Bool = false) {
-        self.keyCode = keyCode; self.numericPad = numericPad
+    public var modifiers: KeyModifiers
+    public init(keyCode: UInt16, numericPad: Bool = false, modifiers: KeyModifiers = []) {
+        self.keyCode = keyCode; self.numericPad = numericPad; self.modifiers = modifiers
     }
 }
 
@@ -12,6 +23,10 @@ public struct KeyStroke: Equatable {
 public enum CellAction: Equatable {
     /// Type a key into the frontmost app.
     case key(KeyStroke)
+    /// Type text into the frontmost app (e.g. a prompt into T3's message box).
+    case type(String)
+    /// Type text, then press Return: a slash command or a ready-made prompt.
+    case send(String)
     /// Open a URL in Safari, switching to an existing tab whose URL starts with it.
     case safari(String)
     /// Open a URL in the default browser.
@@ -25,10 +40,13 @@ public enum CellAction: Equatable {
     /// Something the deck itself does (the Controls screen's buttons).
     case command(DeckCommand)
 
-    /// Launch-type actions close a tapped-open deck; you're off to another app.
+    /// Launch-type actions close a tapped-open deck; you're off to another app. So do
+    /// typed text, prompts and shortcuts (⌘⇧M opens a picker you'll want to use). Plain
+    /// keys (the numpad) and deck commands keep it open.
     public var closesDeck: Bool {
         switch self {
-        case .key, .command: return false
+        case let .key(key): return !key.modifiers.isEmpty
+        case .command: return false
         case let .sequence(actions): return actions.contains { $0.closesDeck }
         default: return true
         }
