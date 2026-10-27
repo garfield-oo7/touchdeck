@@ -90,7 +90,8 @@ final class EventTap {
             // A Control tap must not open the deck in a password field.
             guardMachine.secureInput = IsSecureEventInputEnabled()
         case .keyDown:
-            input = .keyDown
+            let isEscape = event.getIntegerValueField(.keyboardEventKeycode) == Int64(KeyNames.codes["esc"]!)
+            input = isEscape && !Self.modifiers(event.flags).others ? .escape : .keyDown
         case .mouseMoved:
             input = .mouseMove
         default:

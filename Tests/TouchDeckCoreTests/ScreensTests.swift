@@ -122,12 +122,3 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(t.tick(at: 0.2).count, 1, "new fingers work")
     }
 }
-
-final class SwitchPreviewTests: XCTestCase {
-    func testSwitchPreview() {
-        XCTAssertEqual(switchPreview(current: "MacBook Pro Microphone", next: "EarPods Microphone"), "MacBook → EarPods")
-        XCTAssertEqual(switchPreview(current: nil, next: "EarPods"), "→ EarPods")
-        XCTAssertEqual(switchPreview(current: "EarPods", next: "EarPods"), "→ EarPods")
-        XCTAssertNil(switchPreview(current: "EarPods", next: nil))
-    }
-}

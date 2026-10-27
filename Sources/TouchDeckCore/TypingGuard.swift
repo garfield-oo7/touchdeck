@@ -9,8 +9,8 @@ import Foundation
 /// Any physical key, mouse click or scroll while Control is down cancels it (and the
 /// event passes through, so Ctrl-shortcuts and Ctrl-click keep working). Once cancelled,
 /// it stays cancelled until Control is released. A toggled-open deck ignores other keys
-/// and modifiers (they reach the app as usual); only a Control tap, or a Ctrl-shortcut,
-/// closes it.
+/// and modifiers (they reach the app as usual); a Control tap or Escape closes it.
+/// Escape closes a showing deck and is swallowed, so the app doesn't also get it.
 ///
 /// Pure state machine: the app feeds it events and timestamps and acts on the result.
 public struct TypingGuard {
@@ -35,6 +35,8 @@ public struct TypingGuard {
         case flags(control: Bool, others: Bool)
         /// A physical key press (including auto-repeat).
         case keyDown
+        /// Escape pressed (no Shift/Option/Command).
+        case escape
         /// Mouse button down/up/drag or scroll.
         case mouseButtonOrScroll
         /// Pointer movement without buttons.
@@ -99,6 +101,15 @@ public struct TypingGuard {
             case .armed: state = .suppressed; return Output()
             case .active, .closing: state = .suppressed; return Output(effect: .hide)
             case .latched, .idle, .suppressed: return Output()   // typing doesn't close a toggled deck
+            }
+
+        case .escape:
+            switch state {
+            case .latched: state = .idle; return Output(swallow: true, effect: .hide)
+            // Control is still down; don't reopen until it's released.
+            case .active, .closing: state = .suppressed; return Output(swallow: true, effect: .hide)
+            case .armed: state = .suppressed; return Output()   // Ctrl-Esc goes to the app
+            case .idle, .suppressed: return Output()
             }
 
         case .mouseButtonOrScroll:

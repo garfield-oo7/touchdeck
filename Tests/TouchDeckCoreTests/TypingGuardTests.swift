@@ -229,6 +229,33 @@ final class TypingGuardTests: XCTestCase {
         XCTAssertEqual(g.state, .idle)
     }
 
+    func testEscapeClosesToggledDeckAndIsSwallowed() {
+        toggling()
+        send(ctrlDown, 1.0)
+        send(allUp, 1.1)
+        let out = send(.escape, 2.0)
+        XCTAssertTrue(out.swallow)
+        XCTAssertEqual(out.effect, .hide)
+        XCTAssertEqual(g.state, .idle)
+        XCTAssertFalse(send(.escape, 3.0).swallow, "with the deck closed, Escape is just Escape")
+    }
+
+    func testEscapeClosesHeldDeck() {
+        send(ctrlDown, 1.0)
+        send(.timer(blocked: false), 1.2)
+        let out = send(.escape, 1.5)
+        XCTAssertTrue(out.swallow)
+        XCTAssertEqual(out.effect, .hide)
+        XCTAssertEqual(send(allUp, 1.6).effect, .none, "release doesn't reopen it")
+    }
+
+    func testCtrlEscapeBeforeTheDeckShowsPassesThrough() {
+        send(ctrlDown, 1.0)
+        let out = send(.escape, 1.05)
+        XCTAssertFalse(out.swallow)
+        XCTAssertEqual(g.state, .suppressed)
+    }
+
     func testResyncKeepsToggledDeckOpen() {
         toggling()
         send(ctrlDown, 1.0)

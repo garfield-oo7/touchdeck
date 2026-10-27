@@ -253,18 +253,11 @@ final class DeckView: NSView {
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 16),
                      font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.9, maxWidth: r.width - 14)
         } else if layout.sliderCount > 0, let detail = state.cellDetails[index] {   // Controls buttons only
-            // "External Headphones → MacBook" is wider than the button: one device per line.
-            let lines = detail.components(separatedBy: " → ")
-            let maxWidth = r.width - 14
-            let lineHeight: CGFloat = 14
-            let top = r.midY + CGFloat(lines.count) * lineHeight / 2
-            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: top + 4),
-                     font: .systemFont(ofSize: 14, weight: .semibold), alpha: 0.95, maxWidth: maxWidth)
-            for (n, line) in lines.enumerated() {
-                drawText(n == 0 ? line : "→ " + line,
-                         centeredAt: NSPoint(x: r.midX, y: top - 14 - CGFloat(n) * lineHeight),
-                         font: .systemFont(ofSize: 11, weight: .medium), alpha: 0.6, maxWidth: maxWidth)
-            }
+            // The device in use; tapping switches to the next one.
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY + 8),
+                     font: .systemFont(ofSize: 14, weight: .semibold), alpha: 0.95, maxWidth: r.width - 14)
+            drawText(detail, centeredAt: NSPoint(x: r.midX, y: r.midY - 10),
+                     font: .systemFont(ofSize: 11, weight: .medium), alpha: 0.6, maxWidth: r.width - 14)
         } else {
             // Short labels (digits) big; longer ones (app names, buttons) smaller.
             let size: CGFloat = cell.label.count <= 2 ? 26 : 13

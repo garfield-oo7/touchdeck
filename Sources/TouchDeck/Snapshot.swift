@@ -38,10 +38,10 @@ enum Snapshot {
             ],
             highlightedCells: tracker.highlightedCells,
             touches: tracker.fingers.values.map(\.position),
-            hint: "Tap ⌃ to close",
+            hint: "Tap ⌃ or Esc to close",
             tabs: screens.map(\.0),
             selectedTab: selected,
-            cellDetails: [0: "External → MacBook", 1: "External Headphones → MacBook"])
+            cellDetails: [0: "External", 1: "External Headphones"])
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: rep)

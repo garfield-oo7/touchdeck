@@ -71,7 +71,7 @@ final class DeckController {
         state.tabs = store.screens.map(\.name)
         state.selectedTab = screenIndex
         refreshDeviceInfo()
-        baseHint = latched ? "Tap ⌃ to close" : nil
+        baseHint = latched ? "Tap ⌃ or Esc to close" : nil
         state.hint = baseHint
         applied = [:]
         overlay.deckView.state = state
@@ -189,15 +189,11 @@ final class DeckController {
         .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, canCycle: c.canCycle, live: c.isLive)
     }
 
-    /// The previews on the Controls screen's buttons: which device each switches to.
+    /// The device in use, under the Switch mic / Switch speakers buttons.
     private func refreshDeviceInfo() {
-        let system = AudioDevice.current(input: true)
-        let nextInput = nextItem(after: system, in: AudioDevice.all(input: true))
-        let currentOutput = AudioDevice.current(input: false)
-        let nextOutput = nextItem(after: currentOutput, in: AudioDevice.all(input: false))
         state.cellDetails = [
-            0: switchPreview(current: system?.name, next: nextInput?.name),
-            1: switchPreview(current: currentOutput?.name, next: nextOutput?.name),
+            0: AudioDevice.current(input: true).map { shortDeviceName($0.name) },
+            1: AudioDevice.current(input: false).map { shortDeviceName($0.name) },
         ].compactMapValues { $0 }
     }
 

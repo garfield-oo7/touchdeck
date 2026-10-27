@@ -9,11 +9,11 @@ Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a gl
 ## Using it
 
 - **Open:** tap Control (it stays open) or hold it (it closes when you let go).
-- **Close:** tap Control again (or let go of it, if you held it). Other keys go to your app as usual and leave the deck open.
+- **Close:** tap Control again or press Escape (or let go of Control, if you held it). Other keys go to your app as usual and leave the deck open.
 - **Switch screens:** swipe two fingers right to go to the screen on the right (left for the one on the left), or tap a name in the strip at the top.
 - **Controls:**
   - Slide one finger up or down a column to set brightness, volume or mic level. Sliders only follow a single finger, so a two-finger swipe across them leaves them alone.
-  - **Switch mic** and **Switch speakers** move to the next mic or output, and show which one is next. Tapping the device name under a slider does the same. iPhone (Continuity) mics and virtual devices are skipped; the menu bar lists them all.
+  - **Switch mic** and **Switch speakers** show the mic and output in use; tap one to switch to the next. Tapping the device name under a slider does the same. iPhone (Continuity) mics and virtual devices are skipped; the menu bar lists them all.
 - **Dev:** tap **T3** to open T3 Code on the Mac and on the dev box in Safari, or tap **Cursor**, **Claude** or **Terminal** to open that app. The deck closes afterwards.
 - **Numpad:** lift your finger on a key to type it. Rest on **⌫** to keep deleting.
 
