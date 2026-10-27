@@ -8,7 +8,9 @@ import Foundation
 ///
 /// Any physical key, mouse click or scroll while Control is down cancels it (and the
 /// event passes through, so Ctrl-shortcuts and Ctrl-click keep working). Once cancelled,
-/// it stays cancelled until Control is released. Any key also closes a toggled-open deck.
+/// it stays cancelled until Control is released. A toggled-open deck ignores other keys
+/// and modifiers (they reach the app as usual); only a Control tap, or a Ctrl-shortcut,
+/// closes it.
 ///
 /// Pure state machine: the app feeds it events and timestamps and acts on the result.
 public struct TypingGuard {
@@ -96,8 +98,7 @@ public struct TypingGuard {
             switch state {
             case .armed: state = .suppressed; return Output()
             case .active, .closing: state = .suppressed; return Output(effect: .hide)
-            case .latched: state = .idle; return Output(effect: .hide)
-            case .idle, .suppressed: return Output()
+            case .latched, .idle, .suppressed: return Output()   // typing doesn't close a toggled deck
             }
 
         case .mouseButtonOrScroll:
@@ -132,8 +133,8 @@ public struct TypingGuard {
             case let .armed(since) where tapToToggle && !others && !secureInput && now - since < holdDelay:
                 state = .latched
                 return Output(effect: .show)
-            case .latched where !others:
-                break   // e.g. Fn flag changes, or a resync with Control still up
+            case .latched:
+                break   // Shift, Command, Fn…: a toggled deck stays open
             default:
                 state = .idle
             }

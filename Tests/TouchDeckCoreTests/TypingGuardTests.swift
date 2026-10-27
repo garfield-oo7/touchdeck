@@ -201,14 +201,19 @@ final class TypingGuardTests: XCTestCase {
         XCTAssertEqual(g.state, .idle)
     }
 
-    func testAnyKeyClosesToggledDeckAndPasses() {
+    func testKeysPassThroughAndKeepToggledDeckOpen() {
         toggling()
         send(ctrlDown, 1.0)
         send(allUp, 1.1)
         let out = send(.keyDown, 2.0)
-        XCTAssertFalse(out.swallow)
-        XCTAssertEqual(out.effect, .hide)
-        XCTAssertEqual(g.state, .idle)
+        XCTAssertFalse(out.swallow, "the key still reaches the app")
+        XCTAssertEqual(out.effect, .none)
+        XCTAssertEqual(g.state, .latched)
+        XCTAssertEqual(send(.flags(control: false, others: true), 2.1).effect, .none, "Command/Shift too")
+        XCTAssertEqual(send(allUp, 2.2).effect, .none)
+        XCTAssertEqual(g.state, .latched)
+        send(ctrlDown, 3.0)
+        XCTAssertEqual(send(allUp, 3.1).effect, .hide, "a Control tap still closes it")
     }
 
     func testCtrlShortcutWhileToggledClosesAndPasses() {
@@ -221,14 +226,6 @@ final class TypingGuardTests: XCTestCase {
         XCTAssertEqual(out.effect, .hide)
         XCTAssertEqual(g.state, .suppressed)
         XCTAssertEqual(send(allUp, 2.1).effect, .none, "release doesn't reopen it")
-        XCTAssertEqual(g.state, .idle)
-    }
-
-    func testOtherModifierClosesToggledDeck() {
-        toggling()
-        send(ctrlDown, 1.0)
-        send(allUp, 1.1)
-        XCTAssertEqual(send(.flags(control: false, others: true), 2.0).effect, .hide)
         XCTAssertEqual(g.state, .idle)
     }
 

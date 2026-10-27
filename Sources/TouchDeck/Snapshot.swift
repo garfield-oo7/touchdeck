@@ -41,7 +41,7 @@ enum Snapshot {
             hint: "Tap ⌃ to close",
             tabs: screens.map(\.0),
             selectedTab: selected,
-            cellDetails: [0: "MacBook → EarPods", 1: "EarPods → MacBook"])
+            cellDetails: [0: "External → MacBook", 1: "External Headphones → MacBook"])
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: rep)

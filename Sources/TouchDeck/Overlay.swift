@@ -251,17 +251,26 @@ final class DeckView: NSView {
             let s = image.size
             image.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 16),
-                     font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.9)
+                     font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.9, maxWidth: r.width - 14)
         } else if layout.sliderCount > 0, let detail = state.cellDetails[index] {   // Controls buttons only
-            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY + 8),
-                     font: .systemFont(ofSize: 14, weight: .semibold), alpha: 0.95)
-            drawText(detail, centeredAt: NSPoint(x: r.midX, y: r.midY - 10),
-                     font: .systemFont(ofSize: 11, weight: .medium), alpha: 0.6)
+            // "External Headphones → MacBook" is wider than the button: one device per line.
+            let lines = detail.components(separatedBy: " → ")
+            let maxWidth = r.width - 14
+            let lineHeight: CGFloat = 14
+            let top = r.midY + CGFloat(lines.count) * lineHeight / 2
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: top + 4),
+                     font: .systemFont(ofSize: 14, weight: .semibold), alpha: 0.95, maxWidth: maxWidth)
+            for (n, line) in lines.enumerated() {
+                drawText(n == 0 ? line : "→ " + line,
+                         centeredAt: NSPoint(x: r.midX, y: top - 14 - CGFloat(n) * lineHeight),
+                         font: .systemFont(ofSize: 11, weight: .medium), alpha: 0.6, maxWidth: maxWidth)
+            }
         } else {
             // Short labels (digits) big; longer ones (app names, buttons) smaller.
             let size: CGFloat = cell.label.count <= 2 ? 26 : 13
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY),
-                     font: .systemFont(ofSize: size, weight: cell.label.count <= 2 ? .medium : .semibold), alpha: 0.95)
+                     font: .systemFont(ofSize: size, weight: cell.label.count <= 2 ? .medium : .semibold), alpha: 0.95,
+                     maxWidth: r.width - 14)
         }
     }
 
@@ -296,10 +305,30 @@ final class DeckView: NSView {
                  font: .systemFont(ofSize: 12, weight: selected ? .bold : .medium), alpha: selected ? 1 : 0.6)
     }
 
-    private func drawText(_ s: String, centeredAt p: NSPoint, font: NSFont, alpha: CGFloat) {
-        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white.withAlphaComponent(alpha)]
-        let size = (s as NSString).size(withAttributes: attrs)
-        (s as NSString).draw(at: NSPoint(x: p.x - size.width / 2, y: p.y - size.height / 2), withAttributes: attrs)
+    /// Draws `s` centred on `p`. Text wider than `maxWidth` shrinks (to 75%), then is cut with "…".
+    private func drawText(_ s: String, centeredAt p: NSPoint, font: NSFont, alpha: CGFloat,
+                          maxWidth: CGFloat = .greatestFiniteMagnitude) {
+        func attrs(_ f: NSFont) -> [NSAttributedString.Key: Any] {
+            [.font: f, .foregroundColor: NSColor.white.withAlphaComponent(alpha)]
+        }
+        var f = font
+        var size = (s as NSString).size(withAttributes: attrs(f))
+        if size.width > maxWidth {
+            let scaled = max(font.pointSize * 0.75, font.pointSize * maxWidth / size.width)
+            f = NSFont.systemFont(ofSize: scaled, weight: font.fontDescriptor.weight)
+            size = (s as NSString).size(withAttributes: attrs(f))
+        }
+        guard size.width > maxWidth else {
+            (s as NSString).draw(at: NSPoint(x: p.x - size.width / 2, y: p.y - size.height / 2), withAttributes: attrs(f))
+            return
+        }
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byTruncatingTail
+        var a = attrs(f)
+        a[.paragraphStyle] = style
+        (s as NSString).draw(in: NSRect(x: p.x - maxWidth / 2, y: p.y - size.height / 2, width: maxWidth, height: size.height),
+                             withAttributes: a)
     }
 }
 
@@ -311,5 +340,12 @@ private extension NSImage {
             rect.fill(using: .sourceAtop)
             return true
         }
+    }
+}
+
+private extension NSFontDescriptor {
+    var weight: NSFont.Weight {
+        let traits = object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any]
+        return NSFont.Weight(rawValue: traits?[.weight] as? CGFloat ?? 0)
     }
 }

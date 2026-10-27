@@ -9,7 +9,7 @@ Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a gl
 ## Using it
 
 - **Open:** tap Control (it stays open) or hold it (it closes when you let go).
-- **Close:** tap Control again, or press any other key.
+- **Close:** tap Control again (or let go of it, if you held it). Other keys go to your app as usual and leave the deck open.
 - **Switch screens:** swipe two fingers right to go to the screen on the right (left for the one on the left), or tap a name in the strip at the top.
 - **Controls:**
   - Slide one finger up or down a column to set brightness, volume or mic level. Sliders only follow a single finger, so a two-finger swipe across them leaves them alone.
