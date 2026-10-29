@@ -2,7 +2,7 @@
 
 Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a glass panel appears. Your fingers on the trackpad map straight onto it.
 
-| Controls | Dev (opens first) | Numpad |
+| Controls (opens first) | Dev | Numpad |
 |---|---|---|
 | ![Controls](docs/controls.png) | ![Dev](docs/dev.png) | ![Numpad](docs/numpad.png) |
 

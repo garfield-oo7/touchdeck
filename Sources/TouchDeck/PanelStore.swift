@@ -10,7 +10,7 @@ struct Screen {
     var isControls: Bool { layout.sliderCount > 0 }
 }
 
-/// The deck's screens, in swipe order: Controls, Dev, Numpad. The deck opens on Dev.
+/// The deck's screens, in swipe order: Controls, Dev, Numpad. The deck opens on Controls.
 /// The Dev pad comes from ~/Library/Application Support/TouchDeck/DevPad.txt (bundled
 /// default until you edit it) and is re-read when the file changes.
 final class PanelStore {
@@ -19,7 +19,7 @@ final class PanelStore {
 
     private(set) var screens: [Screen] = []
     /// The screen the deck opens on.
-    let defaultIndex = 1
+    let defaultIndex = 0
     private var devPadModified: Date?
 
     init() {
