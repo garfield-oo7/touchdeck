@@ -35,6 +35,8 @@ public enum CellAction: Equatable {
     case app(String)
     /// Run a shell command (zsh, in the background).
     case shell(String)
+    /// Run a shortcut from the Shortcuts app, by name.
+    case shortcut(String)
     /// Several actions, one after another (e.g. open two T3 Code tabs).
     case sequence([CellAction])
     /// Something the deck itself does (the Controls screen's buttons).
@@ -42,11 +44,12 @@ public enum CellAction: Equatable {
 
     /// Launch-type actions close a tapped-open deck; you're off to another app. So do
     /// typed text, prompts and shortcuts (⌘⇧M opens a picker you'll want to use). Plain
-    /// keys (the numpad) and deck commands keep it open.
+    /// keys (the numpad), deck commands and shortcuts (mostly toggles, such as a Focus)
+    /// keep it open.
     public var closesDeck: Bool {
         switch self {
         case let .key(key): return !key.modifiers.isEmpty
-        case .command: return false
+        case .command, .shortcut: return false
         case let .sequence(actions): return actions.contains { $0.closesDeck }
         default: return true
         }
@@ -59,6 +62,10 @@ public enum DeckCommand: Equatable {
     case nextInput
     /// "Switch speakers": the system output moves to the next device.
     case nextOutput
+    /// "Mute mic": mutes or unmutes the mic the mic slider controls.
+    case toggleInputMute
+    /// "Mute speakers": mutes or unmutes the system output.
+    case toggleOutputMute
 }
 
 /// A cell in a panel grid. Rows count from the top (row 0 is the top row).
@@ -150,16 +157,25 @@ public struct NumpadPanel: Panel {
 /// The Controls screen's buttons, beside the sliders:
 /// ```
 /// Switch mic
+/// Mute mic
 /// Switch speakers
+/// Mute speakers
 /// ```
 public struct ControlsPanel: Panel {
     public let name = "Controls"
     public let columns = 1
-    public let rows = 2
+    public let rows = 4
     public let cells: [PanelCell] = [
         PanelCell("Switch mic", action: .command(.nextInput), column: 0, row: 0),
-        PanelCell("Switch speakers", action: .command(.nextOutput), column: 0, row: 1),
+        PanelCell("Mute mic", action: .command(.toggleInputMute), column: 0, row: 1),
+        PanelCell("Switch speakers", action: .command(.nextOutput), column: 0, row: 2),
+        PanelCell("Mute speakers", action: .command(.toggleOutputMute), column: 0, row: 3),
     ]
+
+    /// Index of the button that runs `command`.
+    public func index(of command: DeckCommand) -> Int? {
+        cells.firstIndex { $0.action == .command(command) }
+    }
 
     public init() {}
 }

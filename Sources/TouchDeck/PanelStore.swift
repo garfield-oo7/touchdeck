@@ -18,6 +18,8 @@ final class PanelStore {
     static let devPadFile = folder.appendingPathComponent("DevPad.txt")
 
     private(set) var screens: [Screen] = []
+    /// Lines of DevPad.txt that were skipped ("line 3: unknown action …").
+    private(set) var devPadErrors: [String] = []
     /// The screen the deck opens on.
     let defaultIndex = 0
     private var devPadModified: Date?
@@ -25,8 +27,14 @@ final class PanelStore {
     init() {
         UserDefaults.standard.removeObject(forKey: "selectedPanel")       // older settings
         UserDefaults.standard.removeObject(forKey: "selectedPanelName")
-        build(devPad: Self.loadDevPad().panel)
+        load()
         devPadModified = Self.modified()
+    }
+
+    private func load() {
+        let result = Self.loadDevPad()
+        devPadErrors = result.errors
+        build(devPad: result.panel)
     }
 
     private func build(devPad: Panel) {
@@ -43,7 +51,7 @@ final class PanelStore {
         let m = Self.modified()
         guard m != devPadModified else { return }
         devPadModified = m
-        build(devPad: Self.loadDevPad().panel)
+        load()
     }
 
     /// Opens the Dev pad file in TextEdit, creating it from the default first.

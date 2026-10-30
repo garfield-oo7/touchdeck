@@ -79,6 +79,23 @@ final class ConfigPanelTests: XCTestCase {
         XCTAssertEqual(ConfigPanel.parseAction("url http://x/?a=1;b=2"), .url("http://x/?a=1;b=2"))
     }
 
+    func testShellTakesTheRestOfTheLine() {
+        // `type` is also a zsh builtin; it must not start a new step inside a command.
+        XCTAssertEqual(ConfigPanel.parseAction("shell cd ~/x; type -a node"), .shell("cd ~/x; type -a node"))
+        XCTAssertEqual(ConfigPanel.parseAction("shell make; app Finder; url http://x/"),
+                       .shell("make; app Finder; url http://x/"))
+        XCTAssertEqual(ConfigPanel.parseAction("app Ghostty ; shell cd /tmp; keys esc"),
+                       .sequence([.app("Ghostty"), .shell("cd /tmp; keys esc")]))
+        XCTAssertNil(ConfigPanel.parseAction("shell"))
+    }
+
+    func testShortcutAction() {
+        XCTAssertEqual(ConfigPanel.parseAction("shortcut Toggle Focus"), .shortcut("Toggle Focus"))
+        XCTAssertEqual(ConfigPanel.parseAction("app Music; shortcut Play Mix"),
+                       .sequence([.app("Music"), .shortcut("Play Mix")]))
+        XCTAssertFalse(CellAction.shortcut("X").closesDeck, "you see whether it worked")
+    }
+
     func testSplitsOnlyBeforeAnActionWithAnArgument() {
         // A bare action name with nothing after it isn't a new step.
         XCTAssertEqual(ConfigPanel.parseAction("app Cursor; app"), .app("Cursor; app"))

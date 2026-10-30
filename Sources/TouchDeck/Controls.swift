@@ -66,6 +66,16 @@ struct AudioDevice: Equatable {
         td_audio_set_device_volume(id, input, Float(value))
     }
 
+    /// Nil if the device has no mute.
+    static func isMuted(_ id: UInt32, input: Bool) -> Bool? {
+        var m = false
+        return td_audio_get_device_mute(id, input, &m) ? m : nil
+    }
+
+    static func setMuted(_ muted: Bool, of id: UInt32, input: Bool) -> Bool {
+        td_audio_set_device_mute(id, input, muted)
+    }
+
     private static func make(_ id: UInt32) -> AudioDevice {
         AudioDevice(id: id, name: name(of: id), uid: td_audio_copy_device_uid(id)?.takeRetainedValue() as String? ?? "",
                     transport: td_audio_device_transport(id))
@@ -80,7 +90,14 @@ struct AudioDevice: Equatable {
 /// next output device.
 final class OutputVolumeControl: Control {
     let name = "Volume"
-    let icon = "speaker.wave.2.fill"
+    var icon: String { isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill" }
+
+    var isMuted: Bool { AudioDevice.current(input: false).flatMap { AudioDevice.isMuted($0.id, input: false) } ?? false }
+
+    /// Mutes or unmutes the default output; returns a note if it can't.
+    func toggleMute() -> String? {
+        flipMute(of: AudioDevice.current(input: false)?.info, input: false)
+    }
 
     func get() -> Double? {
         AudioDevice.current(input: false).flatMap { AudioDevice.volume(of: $0.id, input: false) }
@@ -104,7 +121,7 @@ final class OutputVolumeControl: Control {
 /// input when Murmur isn't running. Tapping the icon switches the system input.
 final class MicControl: Control {
     let name = "Mic"
-    let icon = "mic.fill"
+    var icon: String { isMuted ? "mic.slash.fill" : "mic.fill" }
     private let murmur: MurmurLink
     /// Resolved once per change (deck shown, Murmur update, device switch) rather than on
     /// every slider write.
@@ -136,6 +153,13 @@ final class MicControl: Control {
 
     var isLive: Bool { target.source == .murmur && murmur.status?.isListening == true }
 
+    var isMuted: Bool { target.device.flatMap { AudioDevice.isMuted($0.id, input: true) } ?? false }
+
+    /// Mutes or unmutes the slider's mic; returns a note if it can't.
+    func toggleMute() -> String? {
+        flipMute(of: target.device, input: true)
+    }
+
     var canCycle: Bool { AudioDevice.all(input: true).count > 1 }
 
     func cycle() -> String? {
@@ -144,6 +168,17 @@ final class MicControl: Control {
         refresh()
         return note
     }
+}
+
+/// Flips the device's mute; returns a note for the deck if there's no device or it has no mute.
+private func flipMute(of device: AudioDeviceInfo?, input: Bool) -> String? {
+    guard let device else { return input ? "No mic" : "No speakers" }
+    let muted = AudioDevice.isMuted(device.id, input: input) ?? false
+    guard AudioDevice.setMuted(!muted, of: device.id, input: input) else {
+        Log.audio.error("could not \(muted ? "unmute" : "mute", privacy: .public) \(device.name, privacy: .public)")
+        return "\(shortDeviceName(device.name)) can't be muted"
+    }
+    return nil
 }
 
 /// Makes the next real device the system default; returns it.

@@ -8,9 +8,10 @@ import Foundation
 ///
 /// Fields: label, icon, action. The icon is an SF Symbol name, `@app` for the icon of
 /// the app an `app` cell opens, `@app:NAME` for another app's icon, or "-" for none. Actions: `safari URL`, `url URL`,
-/// `app NAME-OR-BUNDLE-ID-OR-PATH`, `shell COMMAND`, `type TEXT`, `send TEXT` (types it,
-/// then Return), `keys SHORTCUT` (`cmd+k`, `esc`, `shift+tab`). Several actions run in order when
-/// joined with `;` (each part must start with an action name). Cells fill the grid left to right,
+/// `app NAME-OR-BUNDLE-ID-OR-PATH`, `shell COMMAND`, `shortcut NAME` (Shortcuts app), `type TEXT`,
+/// `send TEXT` (types it, then Return), `keys SHORTCUT` (`cmd+k`, `esc`, `shift+tab`). Several actions
+/// run in order when joined with `;` (each part must start with an action name). `shell` takes the
+/// rest of the line, semicolons and all, so it goes last. Cells fill the grid left to right,
 /// top to bottom: 2 columns for up to 4 cells, 3 for up to 9, else 4 (max 16).
 public struct ConfigPanel: Panel {
     public let name: String
@@ -78,16 +79,25 @@ public struct ConfigPanel: Panel {
     }
 
     static func parseAction(_ s: String) -> CellAction? {
-        // Split on ";" only where an action name follows, so URLs and most shell
-        // commands keep their semicolons.
-        let pieces = s.replacingOccurrences(of: #";\s*(?=(?i:safari|url|app|shell|type|send|keys)\s)"#, with: "\u{1F}",
-                                            options: .regularExpression)
+        // Split on ";" only where an action name follows, so URLs keep their semicolons.
+        // A shell command is everything after `shell`, so `cd x; type -a node` stays one
+        // command.
+        var head = Substring(s)
+        var shellTail: String?
+        if let r = s.range(of: #"(?i)(?:^|;)\s*shell\s"#, options: .regularExpression) {
+            head = s[..<r.lowerBound]
+            shellTail = s[r.lowerBound...].drop { $0 == ";" }.trimmingCharacters(in: .whitespaces)
+        }
+        var pieces = head.replacingOccurrences(of: #";\s*(?=(?i:safari|url|app|shortcut|type|send|keys)\s)"#,
+                                               with: "\u{1F}", options: .regularExpression)
             .split(separator: "\u{1F}").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        if let shellTail { pieces.append(shellTail) }
         if pieces.count > 1 {
             let actions = pieces.compactMap(parseSingleAction)
             return actions.count == pieces.count ? .sequence(actions) : nil
         }
-        return parseSingleAction(s)
+        return pieces.first.flatMap(parseSingleAction)
     }
 
     static func parseSingleAction(_ s: String) -> CellAction? {
@@ -100,6 +110,7 @@ public struct ConfigPanel: Panel {
         case "url": return .url(arg)
         case "app": return .app(arg)
         case "shell": return .shell(arg)
+        case "shortcut": return .shortcut(arg)
         case "type": return .type(arg)
         case "send": return .send(arg)
         case "keys": return KeyNames.parse(arg).map(CellAction.key)
@@ -122,7 +133,10 @@ public enum DevPad {
         #   safari URL   open in Safari, or switch to a tab already on that URL
         #   url URL      open in the default browser
         #   app NAME     open or bring forward an app (name, bundle id or path)
-        #   shell CMD    run a shell command in the background
+        #   shell CMD    run a shell command in the background (takes the rest of the
+        #                line, so put it last when joining actions)
+        #   shortcut NAME  run a shortcut from the Shortcuts app (Focus, Home, scripts);
+        #                the deck stays open
         #   type TEXT    type text into the front app
         #   send TEXT    type text, then press Return (slash commands, prompts)
         #   keys KEYS    press a shortcut: cmd+k, esc, shift+tab, cmd+shift+o
@@ -138,5 +152,6 @@ public enum DevPad {
         # T3 Box   | server.rack    | safari http://100.70.46.2:3773/
         # SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
         # Murmur   | @app           | app Murmur
+        # Focus    | moon.fill      | shortcut Toggle Focus
         """
 }

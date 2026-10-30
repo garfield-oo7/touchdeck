@@ -28,8 +28,10 @@ struct DeckState {
     var tabs: [String] = []
     var selectedTab = 0
     var pressedTabs: Set<Int> = []
-    /// Controls screen: a second line on its buttons (which device is next).
+    /// Controls screen: a second line on its buttons (the device in use), and labels that
+    /// replace the cell's own (Mute mic → Unmute mic).
     var cellDetails: [Int: String] = [:]
+    var cellLabels: [Int: String] = [:]
 }
 
 /// Borderless, non-activating, click-through panel. It must never take focus, so typed
@@ -159,7 +161,7 @@ final class DeckView: NSView {
         for (i, cell) in panel.cells.enumerated() { drawCell(cell, index: i) }
         if let hint = state.hint {
             drawText(hint, centeredAt: NSPoint(x: bounds.midX, y: bounds.maxY - inset / 2 - 1),
-                     font: .systemFont(ofSize: 10, weight: .medium), alpha: 0.6)
+                     font: .systemFont(ofSize: 10, weight: .medium), alpha: 0.6, maxWidth: bounds.width - 60)
         }
         for t in state.touches {
             let c = viewPoint(t)
@@ -247,6 +249,8 @@ final class DeckView: NSView {
         }
         color.setFill()
         path.fill()
+        var cell = cell
+        if layout.sliderCount > 0, let label = state.cellLabels[index] { cell.label = label }   // Controls buttons only
         if let image = iconImage(for: cell) {
             let s = image.size
             image.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))

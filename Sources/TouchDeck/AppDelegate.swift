@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         deck.onRequestClose = { [weak self] in self?.tap.dismiss() }
         _ = deck
         murmur.start()
+        closeDeckOnSleepAndWake()
 
         deviceCount = Multitouch.shared.start()
         Log.app.notice("\(self.deviceCount) multitouch device(s)")
@@ -49,6 +50,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         deck.hide()
+    }
+
+    /// A deck left open across sleep or a screen lock can come back stuck: the guard
+    /// thinks it's showing and the panel isn't. Close it on the way down and again on
+    /// the way up, so the next Control press starts fresh.
+    private func closeDeckOnSleepAndWake() {
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [Notification.Name] = [
+            NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+            NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+        ]
+        for name in names {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                Log.app.notice("\(note.name.rawValue, privacy: .public): closing the deck")
+                self?.tap.reset()
+                self?.deck.hide()
+            }
+        }
     }
 
     private func startTap() -> Bool {

@@ -30,12 +30,23 @@ final class DeckController {
     /// Top-of-deck text: how to close a toggled deck, unless a note is showing.
     private var baseHint: String?
     private var noteGeneration = 0
+    /// Closing after a launcher action; cancelled if the action fails, so its note shows.
+    private var pendingClose: DispatchWorkItem?
 
     init(murmur: MurmurLink) {
         mic = MicControl(murmur: murmur)
         controls = [BrightnessControl(), output, mic]
         screenIndex = store.defaultIndex
         Multitouch.shared.onFrame = { [weak self] frame in self?.handle(frame) }
+        ActionRunner.onFailure = { [weak self] message in self?.actionFailed(message) }
+    }
+
+    /// A launcher action failed: keep the deck open and say why.
+    private func actionFailed(_ message: String) {
+        guard isShowing else { return }
+        pendingClose?.cancel()
+        pendingClose = nil
+        show(note: message)
     }
 
     /// Murmur's mic or state changed: retarget the mic slider and redraw.
@@ -55,8 +66,12 @@ final class DeckController {
     }
 
     func show(latched: Bool) {
-        guard !isShowing else { return }
+        guard !isShowing else {
+            Log.app.info("show ignored: deck already showing")
+            return
+        }
         isShowing = true
+        Log.app.info("deck shown (\(latched ? "tapped" : "held", privacy: .public))")
         // The Dev pad file may have been edited; devices may have come or gone.
         store.reloadIfChanged()
         screenIndex = store.defaultIndex
@@ -85,11 +100,14 @@ final class DeckController {
             self.apply(self.tracker.tick(at: Self.now()))
             self.flush()
         }
+        showDevPadErrors()
     }
 
     func hide() {
         guard isShowing else { return }
         isShowing = false
+        pendingClose?.cancel()
+        pendingClose = nil
         Multitouch.shared.listening = false
         flushTimer?.invalidate()
         flushTimer = nil
@@ -129,13 +147,18 @@ final class DeckController {
                     flash(cell)
                     continue
                 }
-                ActionRunner.run(action)
                 if action.closesDeck {
-                    flash(cell)
                     // Let the flash show, then get out of the way of the app being opened.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.onRequestClose() }
+                    // Scheduled first, so a failing action can cancel it.
+                    pendingClose?.cancel()
+                    let close = DispatchWorkItem { [weak self] in self?.onRequestClose() }
+                    pendingClose = close
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: close)
+                    ActionRunner.run(action)
+                    flash(cell)
                     continue
                 }
+                ActionRunner.run(action)
                 // Repeats come 20+ times a second; one tick per 100 ms is plenty.
                 if Self.now() - lastHaptic > 0.1 {
                     lastHaptic = Self.now()
@@ -164,7 +187,16 @@ final class DeckController {
         state.flashedCells = []
         state.pressedButtons = []
         if screen.isControls { refreshDeviceInfo() }
+        showDevPadErrors()
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
+    /// On the Dev pad, shows the first line of DevPad.txt that was skipped, so a typo
+    /// doesn't just make a button vanish.
+    private func showDevPadErrors() {
+        guard screen.name == DevPad.name, let first = store.devPadErrors.first else { return }
+        let more = store.devPadErrors.count > 1 ? " (+\(store.devPadErrors.count - 1) more)" : ""
+        show(note: "DevPad.txt \(first)\(more)")
     }
 
     private func run(_ command: DeckCommand) {
@@ -174,7 +206,19 @@ final class DeckController {
             cycle(micIndex)
         case .nextOutput:
             if let i = controls.firstIndex(where: { $0 === output }) { cycle(i) }
+        case .toggleInputMute:
+            toggledMute(note: mic.toggleMute())
+        case .toggleOutputMute:
+            toggledMute(note: output.toggleMute())
         }
+    }
+
+    /// After a Mute button: redraw the slider icons and button labels.
+    private func toggledMute(note: String?) {
+        if let note { show(note: note) }
+        state.sliders = controls.map(sliderState)
+        refreshDeviceInfo()
+        overlay.deckView.state = state
     }
 
     /// Menu: open the Dev pad's text file for editing.
@@ -189,12 +233,18 @@ final class DeckController {
         .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, canCycle: c.canCycle, live: c.isLive)
     }
 
-    /// The device in use, under the Switch mic / Switch speakers buttons.
+    /// The device in use, under the Switch mic / Switch speakers buttons, and Mute or
+    /// Unmute on the Mute buttons.
     private func refreshDeviceInfo() {
-        state.cellDetails = [
-            0: AudioDevice.current(input: true).map { shortDeviceName($0.name) },
-            1: AudioDevice.current(input: false).map { shortDeviceName($0.name) },
-        ].compactMapValues { $0 }
+        let panel = ControlsPanel()
+        var details: [Int: String] = [:]
+        var labels: [Int: String] = [:]
+        if let i = panel.index(of: .nextInput) { details[i] = AudioDevice.current(input: true).map { shortDeviceName($0.name) } }
+        if let i = panel.index(of: .nextOutput) { details[i] = AudioDevice.current(input: false).map { shortDeviceName($0.name) } }
+        if let i = panel.index(of: .toggleInputMute), mic.isMuted { labels[i] = "Unmute mic" }
+        if let i = panel.index(of: .toggleOutputMute), output.isMuted { labels[i] = "Unmute speakers" }
+        state.cellDetails = details
+        state.cellLabels = labels
     }
 
     /// Icon zone or Switch mic / Switch speakers: switch device, then show the new device,

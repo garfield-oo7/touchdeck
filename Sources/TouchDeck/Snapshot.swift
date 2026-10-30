@@ -33,7 +33,7 @@ enum Snapshot {
         view.state = DeckState(
             sliders: [
                 .init(name: "Brightness", icon: "sun.max.fill", value: 0.45),
-                .init(name: "Volume", icon: "speaker.wave.2.fill", value: 0.25, detail: "EarPods", canCycle: true),
+                .init(name: "Volume", icon: "speaker.slash.fill", value: 0.25, detail: "EarPods", canCycle: true),
                 .init(name: "Mic", icon: "mic.fill", value: 0.52, detail: "EarPods", canCycle: true, live: true),
             ],
             highlightedCells: tracker.highlightedCells,
@@ -41,7 +41,8 @@ enum Snapshot {
             hint: "Tap ⌃ or Esc to close",
             tabs: screens.map(\.0),
             selectedTab: selected,
-            cellDetails: [0: "External", 1: "External Headphones"])
+            cellDetails: [0: "External", 2: "External Headphones"],
+            cellLabels: [3: "Unmute speakers"])
 
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: rep)

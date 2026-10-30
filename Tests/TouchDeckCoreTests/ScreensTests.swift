@@ -21,8 +21,8 @@ final class ScreenLayoutTests: XCTestCase {
         XCTAssertNil(controls.region(at: Point(x: 0.72, y: 0.5)), "gap between sliders and buttons")
         XCTAssertEqual(controls.region(at: Point(x: 0.85, y: 0.6)), .panel)
         XCTAssertEqual(controls.region(at: Point(x: 0.85, y: 0.2)), .panel)
-        XCTAssertNil(controls.region(at: Point(x: 0.85, y: 0.05)), "buttons don't reach the bottom")
-        XCTAssertNil(controls.region(at: Point(x: 0.85, y: 0.8)), "or the strip")
+        XCTAssertNil(controls.region(at: Point(x: 0.85, y: 0.01)), "buttons don't reach the bottom edge")
+        XCTAssertNil(controls.region(at: Point(x: 0.85, y: 0.86)), "or the strip")
         XCTAssertEqual(controls.sliderValue(y: controls.sliderY(value: 0.52)), 0.52, accuracy: 1e-9)
         XCTAssertLessThanOrEqual(controls.sliderY(value: 1), controls.sliderArea.maxY)
     }
@@ -30,12 +30,15 @@ final class ScreenLayoutTests: XCTestCase {
     func testControlsButtons() {
         let p = ControlsPanel()
         func label(_ x: Double, _ y: Double) -> String? { controls.cellIndex(at: Point(x: x, y: y), in: p).map { p.cells[$0].label } }
-        XCTAssertEqual(label(0.80, 0.70), "Switch mic")
-        XCTAssertEqual(label(0.99, 0.45), "Switch mic", "top half of the buttons")
-        XCTAssertEqual(label(0.80, 0.40), "Switch speakers")
-        XCTAssertEqual(label(0.99, 0.13), "Switch speakers")
-        XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.nextOutput)])
+        XCTAssertEqual(label(0.80, 0.75), "Switch mic")
+        XCTAssertEqual(label(0.99, 0.55), "Mute mic")
+        XCTAssertEqual(label(0.80, 0.35), "Switch speakers")
+        XCTAssertEqual(label(0.99, 0.10), "Mute speakers")
+        XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.toggleInputMute),
+                                               .command(.nextOutput), .command(.toggleOutputMute)])
+        XCTAssertEqual(p.index(of: .toggleOutputMute), 3)
         XCTAssertFalse(CellAction.command(.nextInput).closesDeck, "buttons keep the deck open")
+        XCTAssertFalse(CellAction.command(.toggleInputMute).closesDeck)
     }
 
     func testPanelScreenHasNoSliders() {
