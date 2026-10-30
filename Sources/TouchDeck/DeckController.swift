@@ -308,6 +308,13 @@ final class DeckController {
             if let last = applied[i], abs(last - v) < 0.005, v != 0, v != 1 { continue }
             controls[i].set(v)
             applied[i] = v
+            // Raising the volume unmutes the speakers, like the volume keys; only then
+            // do the crossed-out icon and Unmute label need redrawing.
+            if state.sliders[i].icon.contains(".slash"), controls[i].icon != state.sliders[i].icon {
+                state.sliders[i].icon = controls[i].icon
+                refreshDeviceInfo()
+                overlay.deckView.state = state
+            }
         }
         pending.removeAll()
     }
