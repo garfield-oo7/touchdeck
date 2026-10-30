@@ -15,7 +15,7 @@ enum CommandLineTool {
         case "--snapshot":
             // Renders the deck with fake touches. Needs no permissions; checks that the
             // drawing lines up with the trackpad geometry.
-            let screen = args.firstIndex(of: "--screen").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "dev"
+            let screen = args.firstIndex(of: "--screen").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "controls"
             let ok = Snapshot.render(to: args.count >= 2 ? args[1] : "snapshot.png", screen: screen)
             if !ok { exit(1) }
         case "--list-audio":
