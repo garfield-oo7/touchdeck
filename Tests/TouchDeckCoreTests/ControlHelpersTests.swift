@@ -28,7 +28,8 @@ final class ControlHelpersTests: XCTestCase {
             func set(_ value: Double) {}
         }
         let c: Control = Plain()
-        XCTAssertFalse(c.canCycle)
+        XCTAssertFalse(c.canMute)
+        XCTAssertNil(c.toggleMute())
         XCTAssertNil(c.detail)
     }
 }

@@ -9,8 +9,8 @@ struct DeckState {
         var value: Double?
         /// Shown under the icon (e.g. the active device).
         var detail: String? = nil
-        /// The icon zone is a button (tap to switch device).
-        var canCycle = false
+        /// The icon zone is a button (tap to mute or unmute).
+        var isButton = false
         /// In use right now (Murmur is recording from this mic): tint the icon.
         var live = false
     }
@@ -28,10 +28,8 @@ struct DeckState {
     var tabs: [String] = []
     var selectedTab = 0
     var pressedTabs: Set<Int> = []
-    /// Controls screen: a second line on its buttons (the device in use), and labels that
-    /// replace the cell's own (Mute mic → Unmute mic).
+    /// Controls screen: a second line on its buttons (the device in use).
     var cellDetails: [Int: String] = [:]
-    var cellLabels: [Int: String] = [:]
 }
 
 /// Borderless, non-activating, click-through panel. It must never take focus, so typed
@@ -203,7 +201,7 @@ final class DeckView: NSView {
         // Icon zone: icon plus device name. When it's a button, draw it as one.
         let zoneWidth = min(column.width - 24, 96)
         let zone = NSRect(x: column.midX - zoneWidth / 2, y: pad.minY, width: zoneWidth, height: bottom - pad.minY - 8)
-        if slider?.canCycle == true {
+        if slider?.isButton == true {
             let fill: NSColor
             if state.flashedButtons.contains(index) { fill = NSColor.controlAccentColor.withAlphaComponent(0.85) }
             else if state.pressedButtons.contains(index) { fill = NSColor.white.withAlphaComponent(0.38) }
@@ -249,8 +247,6 @@ final class DeckView: NSView {
         }
         color.setFill()
         path.fill()
-        var cell = cell
-        if layout.sliderCount > 0, let label = state.cellLabels[index] { cell.label = label }   // Controls buttons only
         if let image = iconImage(for: cell) {
             let s = image.size
             image.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))

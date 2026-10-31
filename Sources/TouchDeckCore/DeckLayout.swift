@@ -50,8 +50,8 @@ public struct DeckLayout: Equatable {
         Rect(x: 0, y: 1 - stripHeight, width: 1, height: stripHeight)
     }
 
-    /// Controls screen: three widely spaced sliders on the left, and the Switch / Mute
-    /// buttons (the Controls panel) stacked on the right.
+    /// Controls screen: three widely spaced sliders on the left, and the Switch buttons
+    /// (the Controls panel) stacked on the right.
     public static func controlsScreen(tabCount: Int) -> DeckLayout {
         let below = 1 - stripHeight
         return DeckLayout(sliderCount: 3,

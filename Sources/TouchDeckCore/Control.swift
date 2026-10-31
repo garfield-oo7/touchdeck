@@ -13,10 +13,14 @@ public protocol Control: AnyObject {
 
     /// Short status shown under the icon, such as the active audio device.
     var detail: String? { get }
-    /// Whether tapping the icon zone under the slider does something.
-    var canCycle: Bool { get }
-    /// Called when the icon zone is tapped, e.g. to switch to the next device. Returns a
-    /// short note to show on the deck, or nil.
+    /// Whether the icon zone under the slider is a mute button.
+    var canMute: Bool { get }
+    /// Called when the icon zone is tapped: mutes or unmutes. Returns a short note to show
+    /// on the deck, or nil.
+    @discardableResult
+    func toggleMute() -> String?
+    /// Switches to the next device (the Switch buttons). Returns a short note to show on
+    /// the deck, or nil.
     @discardableResult
     func cycle() -> String?
     /// Something is using this control right now (e.g. Murmur is recording from the
@@ -26,7 +30,8 @@ public protocol Control: AnyObject {
 
 public extension Control {
     var detail: String? { nil }
-    var canCycle: Bool { false }
+    var canMute: Bool { false }
+    func toggleMute() -> String? { nil }
     func cycle() -> String? { nil }
     var isLive: Bool { false }
 }

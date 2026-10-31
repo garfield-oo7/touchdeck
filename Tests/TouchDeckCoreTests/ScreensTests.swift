@@ -31,14 +31,12 @@ final class ScreenLayoutTests: XCTestCase {
         let p = ControlsPanel()
         func label(_ x: Double, _ y: Double) -> String? { controls.cellIndex(at: Point(x: x, y: y), in: p).map { p.cells[$0].label } }
         XCTAssertEqual(label(0.80, 0.75), "Switch mic")
-        XCTAssertEqual(label(0.99, 0.55), "Mute mic")
+        XCTAssertEqual(label(0.99, 0.50), "Switch mic")
         XCTAssertEqual(label(0.80, 0.35), "Switch speakers")
-        XCTAssertEqual(label(0.99, 0.10), "Mute speakers")
-        XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.toggleInputMute),
-                                               .command(.nextOutput), .command(.toggleOutputMute)])
-        XCTAssertEqual(p.index(of: .toggleOutputMute), 3)
+        XCTAssertEqual(label(0.99, 0.10), "Switch speakers")
+        XCTAssertEqual(p.cells.map(\.action), [.command(.nextInput), .command(.nextOutput)])
+        XCTAssertEqual(p.index(of: .nextOutput), 1)
         XCTAssertFalse(CellAction.command(.nextInput).closesDeck, "buttons keep the deck open")
-        XCTAssertFalse(CellAction.command(.toggleInputMute).closesDeck)
     }
 
     func testPanelScreenHasNoSliders() {

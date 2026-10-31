@@ -135,7 +135,7 @@ final class DeckController {
                 state.sliders[index].value = value
                 pending[index] = value
             case let .sliderButton(index):
-                cycle(index)
+                toggleMute(index)
             case let .tab(index):
                 goTo(index)
             case let .swipe(next):
@@ -206,19 +206,21 @@ final class DeckController {
             cycle(micIndex)
         case .nextOutput:
             if let i = controls.firstIndex(where: { $0 === output }) { cycle(i) }
-        case .toggleInputMute:
-            toggledMute(note: mic.toggleMute())
-        case .toggleOutputMute:
-            toggledMute(note: output.toggleMute())
         }
     }
 
-    /// After a Mute button: redraw the slider icons and button labels.
-    private func toggledMute(note: String?) {
-        if let note { show(note: note) }
-        state.sliders = controls.map(sliderState)
-        refreshDeviceInfo()
+    /// Icon zone under the Volume or Mic slider: mute or unmute, then redraw its icon.
+    private func toggleMute(_ index: Int) {
+        if let note = controls[index].toggleMute() { show(note: note) }
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        state.sliders[index] = sliderState(controls[index])
+        state.flashedButtons.insert(index)
         overlay.deckView.state = state
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self else { return }
+            self.state.flashedButtons.remove(index)
+            self.overlay.deckView.state = self.state
+        }
     }
 
     /// Menu: open the Dev pad's text file for editing.
@@ -226,28 +228,23 @@ final class DeckController {
 
     private func buttonSliders() -> Set<Int> {
         guard screen.isControls else { return [] }
-        return Set(controls.indices.filter { controls[$0].canCycle })
+        return Set(controls.indices.filter { controls[$0].canMute })
     }
 
     private func sliderState(_ c: Control) -> DeckState.Slider {
-        .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, canCycle: c.canCycle, live: c.isLive)
+        .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, isButton: c.canMute, live: c.isLive)
     }
 
-    /// The device in use, under the Switch mic / Switch speakers buttons, and Mute or
-    /// Unmute on the Mute buttons.
+    /// The device in use, under the Switch mic / Switch speakers buttons.
     private func refreshDeviceInfo() {
         let panel = ControlsPanel()
         var details: [Int: String] = [:]
-        var labels: [Int: String] = [:]
         if let i = panel.index(of: .nextInput) { details[i] = AudioDevice.current(input: true).map { shortDeviceName($0.name) } }
         if let i = panel.index(of: .nextOutput) { details[i] = AudioDevice.current(input: false).map { shortDeviceName($0.name) } }
-        if let i = panel.index(of: .toggleInputMute), mic.isMuted { labels[i] = "Unmute mic" }
-        if let i = panel.index(of: .toggleOutputMute), output.isMuted { labels[i] = "Unmute speakers" }
         state.cellDetails = details
-        state.cellLabels = labels
     }
 
-    /// Icon zone or Switch mic / Switch speakers: switch device, then show the new device,
+    /// Switch mic / Switch speakers: switch device, then show the new device,
     /// its level and the cards.
     private func cycle(_ index: Int) {
         pending[index] = nil   // don't write the old device's pending level to the new one
@@ -309,10 +306,9 @@ final class DeckController {
             controls[i].set(v)
             applied[i] = v
             // Raising the volume unmutes the speakers, like the volume keys; only then
-            // do the crossed-out icon and Unmute label need redrawing.
+            // does the crossed-out icon need redrawing.
             if state.sliders[i].icon.contains(".slash"), controls[i].icon != state.sliders[i].icon {
                 state.sliders[i].icon = controls[i].icon
-                refreshDeviceInfo()
                 overlay.deckView.state = state
             }
         }

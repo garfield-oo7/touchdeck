@@ -86,13 +86,14 @@ struct AudioDevice: Equatable {
     }
 }
 
-/// Virtual main volume of the default output device. Tapping the icon switches to the
-/// next output device.
+/// Virtual main volume of the default output device. Tapping the icon mutes or unmutes it.
 final class OutputVolumeControl: Control {
     let name = "Volume"
     var icon: String { isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill" }
 
     var isMuted: Bool { AudioDevice.current(input: false).flatMap { AudioDevice.isMuted($0.id, input: false) } ?? false }
+
+    var canMute: Bool { true }
 
     /// Mutes or unmutes the default output; returns a note if it can't.
     func toggleMute() -> String? {
@@ -109,8 +110,6 @@ final class OutputVolumeControl: Control {
 
     var detail: String? { AudioDevice.current(input: false).map { shortDeviceName($0.name) } }
 
-    var canCycle: Bool { AudioDevice.all(input: false).count > 1 }
-
     func cycle() -> String? {
         switchToNext(input: false)
         return nil
@@ -118,7 +117,7 @@ final class OutputVolumeControl: Control {
 }
 
 /// Input volume (sensitivity) of the mic Murmur records from, or of the system default
-/// input when Murmur isn't running. Tapping the icon switches the system input.
+/// input when Murmur isn't running. Tapping the icon mutes or unmutes that mic.
 final class MicControl: Control {
     let name = "Mic"
     var icon: String { isMuted ? "mic.slash.fill" : "mic.fill" }
@@ -155,12 +154,12 @@ final class MicControl: Control {
 
     var isMuted: Bool { target.device.flatMap { AudioDevice.isMuted($0.id, input: true) } ?? false }
 
+    var canMute: Bool { true }
+
     /// Mutes or unmutes the slider's mic; returns a note if it can't.
     func toggleMute() -> String? {
         flipMute(of: target.device, input: true)
     }
-
-    var canCycle: Bool { AudioDevice.all(input: true).count > 1 }
 
     func cycle() -> String? {
         let next = switchToNext(input: true)

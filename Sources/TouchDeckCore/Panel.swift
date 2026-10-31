@@ -62,10 +62,6 @@ public enum DeckCommand: Equatable {
     case nextInput
     /// "Switch speakers": the system output moves to the next device.
     case nextOutput
-    /// "Mute mic": mutes or unmutes the mic the mic slider controls.
-    case toggleInputMute
-    /// "Mute speakers": mutes or unmutes the system output.
-    case toggleOutputMute
 }
 
 /// A cell in a panel grid. Rows count from the top (row 0 is the top row).
@@ -157,19 +153,16 @@ public struct NumpadPanel: Panel {
 /// The Controls screen's buttons, beside the sliders:
 /// ```
 /// Switch mic
-/// Mute mic
 /// Switch speakers
-/// Mute speakers
 /// ```
+/// Muting is the icon button under the Volume and Mic sliders.
 public struct ControlsPanel: Panel {
     public let name = "Controls"
     public let columns = 1
-    public let rows = 4
+    public let rows = 2
     public let cells: [PanelCell] = [
         PanelCell("Switch mic", action: .command(.nextInput), column: 0, row: 0),
-        PanelCell("Mute mic", action: .command(.toggleInputMute), column: 0, row: 1),
-        PanelCell("Switch speakers", action: .command(.nextOutput), column: 0, row: 2),
-        PanelCell("Mute speakers", action: .command(.toggleOutputMute), column: 0, row: 3),
+        PanelCell("Switch speakers", action: .command(.nextOutput), column: 0, row: 1),
     ]
 
     /// Index of the button that runs `command`.
