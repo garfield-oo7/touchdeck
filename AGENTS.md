@@ -37,7 +37,7 @@ Some pads ship with the app, and some of what ships is the owner's own.
 - The T3 pad only matters to people who use T3 Code. It never shows otherwise, so leave it.
 - The YouTube pad shows on YouTube video pages.
 - The Browser, Keynote, Mail, PowerPoint and Preview pads show in those apps. The Browser pad covers Safari, Firefox, Chrome, Edge and Brave.
-- A file in the Pads folder with a shipped pad's name (`YouTube.txt`, `Mail.txt`, ...) replaces that pad. Before you write one, read the shipped pad with `--screens` and ask whether the person wants it changed.
+- A file in the Pads folder with a shipped pad's name (`YouTube.txt`, `Mail.txt`, ...) replaces that pad. Before you write one, read the shipped pad in `Sources/TouchDeckCore/AppPad.swift` (`--screens` shows labels but not keys) and ask whether the person wants it changed.
 
 ## Changing the code
 
