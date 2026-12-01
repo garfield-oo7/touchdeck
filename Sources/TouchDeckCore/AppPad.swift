@@ -198,8 +198,8 @@ public enum KeynotePad {
         # The buttons sit where they do on the PowerPoint pad.
 
         @app com.apple.iWork.Keynote
-        Layer back  | square.3.layers.3d.bottom.filled | stay keys cmd+opt+shift+b
-        Layer up    | square.3.layers.3d.top.filled    | stay keys cmd+opt+shift+f
+        Layer back  | arrow.down                       | stay keys cmd+opt+shift+b
+        Layer up    | arrow.up                         | stay keys cmd+opt+shift+f
         Group       | square.dashed.inset.filled       | keys cmd+opt+g
         Ungroup     | square.on.square.dashed          | keys cmd+opt+shift+g
         To back     | arrow.down.to.line               | keys cmd+shift+b
@@ -246,8 +246,8 @@ public enum PowerPointPad {
         # Play starts from the slide you're on. The Keynote pad has the same buttons.
 
         @app com.microsoft.Powerpoint
-        Layer back  | square.3.layers.3d.bottom.filled | stay keys cmd+opt+shift+b
-        Layer up    | square.3.layers.3d.top.filled    | stay keys cmd+opt+shift+f
+        Layer back  | arrow.down                       | stay keys cmd+opt+shift+b
+        Layer up    | arrow.up                         | stay keys cmd+opt+shift+f
         Group       | square.dashed.inset.filled       | keys cmd+opt+g
         Ungroup     | square.on.square.dashed          | keys cmd+opt+shift+g
         To back     | arrow.down.to.line               | keys cmd+shift+b
