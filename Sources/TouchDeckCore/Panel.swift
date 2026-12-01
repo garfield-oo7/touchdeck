@@ -76,6 +76,11 @@ public struct PanelCell: Equatable {
     public var rowSpan: Int
     /// Keeps typing while a finger rests on it, like holding a key down.
     public var repeats: Bool
+    /// Keeps the deck open after a tap, whatever `action.closesDeck` says (`stay` in a pad
+    /// file), for a button you press several times in a row.
+    public var staysOpen: Bool
+    /// Set on the T3 pad's thread tiles: the thread's state, or an empty tile.
+    public var threadTile: ThreadTile? = nil
 
     public init(_ label: String, _ key: KeyStroke, column: Int, row: Int, columnSpan: Int = 1, rowSpan: Int = 1,
                 repeats: Bool = false) {
@@ -84,11 +89,18 @@ public struct PanelCell: Equatable {
     }
 
     public init(_ label: String, action: CellAction, icon: String? = nil, column: Int, row: Int,
-                columnSpan: Int = 1, rowSpan: Int = 1, repeats: Bool = false) {
+                columnSpan: Int = 1, rowSpan: Int = 1, repeats: Bool = false, staysOpen: Bool = false) {
         self.label = label; self.action = action; self.icon = icon
         self.column = column; self.row = row
         self.columnSpan = columnSpan; self.rowSpan = rowSpan
         self.repeats = repeats
+        self.staysOpen = staysOpen
+    }
+
+    /// A key a web page may take as its own shortcut: no Command or Control held.
+    public var isPlainKey: Bool {
+        guard case let .key(k) = action else { return false }
+        return k.modifiers.isDisjoint(with: [.command, .control])
     }
 
     /// The keystroke, for key cells.

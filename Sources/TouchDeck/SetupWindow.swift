@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Observation
 
 /// First-run setup: the Accessibility permission plus a live trackpad check.
 final class SetupWindowController {
@@ -38,8 +39,15 @@ private struct SetupView: View {
     let tapRunning: () -> Bool
     let done: () -> Void
 
-    @State private var touchSeen = false
-    @State private var tapIsRunning = false
+    private let live = Live()
+
+    @Observable
+    final class Live {
+        var touchSeen = false
+        var tapIsRunning = false
+    }
+    private var touchSeen: Bool { live.touchSeen }
+    private var tapIsRunning: Bool { live.tapIsRunning }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -78,8 +86,8 @@ private struct SetupView: View {
             // Nothing notifies permission changes; poll while the window is open.
             while !Task.isCancelled {
                 permissions.refresh()
-                tapIsRunning = tapRunning()
-                touchSeen = Multitouch.shared.touchSeen
+                live.tapIsRunning = tapRunning()
+                live.touchSeen = Multitouch.shared.touchSeen
                 try? await Task.sleep(for: .milliseconds(500))
             }
         }

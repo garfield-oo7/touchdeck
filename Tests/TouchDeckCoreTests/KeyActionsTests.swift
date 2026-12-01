@@ -11,6 +11,12 @@ final class KeyActionsTests: XCTestCase {
         XCTAssertEqual(KeyNames.parse("⌘+/"), KeyStroke(keyCode: 0x2C, modifiers: .command))
     }
 
+    func testT3PadChords() {
+        XCTAssertEqual(KeyNames.parse("cmd+opt+."), KeyStroke(keyCode: 0x2F, modifiers: [.command, .option]))
+        XCTAssertEqual(KeyNames.parse("cmd+opt+up"), KeyStroke(keyCode: 0x7E, modifiers: [.command, .option]))
+        XCTAssertEqual(KeyNames.parse("cmd+opt+down"), KeyStroke(keyCode: 0x7D, modifiers: [.command, .option]))
+    }
+
     func testBadShortcuts() {
         XCTAssertNil(KeyNames.parse("cmd"), "a modifier alone isn't a key")
         XCTAssertNil(KeyNames.parse("cmd+k+j"), "only one key")

@@ -11,8 +11,9 @@ import Foundation
 /// `app NAME-OR-BUNDLE-ID-OR-PATH`, `shell COMMAND`, `shortcut NAME` (Shortcuts app), `type TEXT`,
 /// `send TEXT` (types it, then Return), `keys SHORTCUT` (`cmd+k`, `esc`, `shift+tab`). Several actions
 /// run in order when joined with `;` (each part must start with an action name). `shell` takes the
-/// rest of the line, semicolons and all, so it goes last. Cells fill the grid left to right,
-/// top to bottom: 2 columns for up to 4 cells, 3 for up to 9, else 4 (max 16).
+/// rest of the line, semicolons and all, so it goes last. An action starting with `stay ` keeps
+/// the deck open when tapped. Cells fill the grid left to right, top to bottom: 2 per row for
+/// up to 4 cells, 3 for up to 9, else 4 (max 16). A short last row stretches to fill the pad.
 public struct ConfigPanel: Panel {
     public let name: String
     public let columns: Int
@@ -47,36 +48,87 @@ public struct ConfigPanel: Panel {
 
     /// Parses `text`; `errors` describes lines that were skipped ("line 3: …").
     public static func parse(name: String, text: String) -> (panel: ConfigPanel, errors: [String]) {
-        var parsed: [(label: String, icon: String?, action: CellAction)] = []
+        let result = parse(name: name, text: text, directives: [])
+        return (result.panel, result.errors)
+    }
+
+    /// Parses `text` that may also hold `@NAME VALUE` lines for the names in `allowed`
+    /// (an app pad's `@app`). Their values come back in file order with their line
+    /// numbers; any other `@` line is an error. `leading` reads the directives and says how
+    /// many empty cells start the grid (an app pad's thread tiles); they count towards the 16.
+    static func parse(name: String, text: String, directives allowed: Set<String>,
+                      leading: ([(line: Int, name: String, value: String)]) -> Int = { _ in 0 })
+        -> (panel: ConfigPanel, directives: [(line: Int, name: String, value: String)], errors: [String]) {
+        var parsed: [(line: Int, label: String, icon: String?, action: CellAction, staysOpen: Bool)] = []
+        var directives: [(line: Int, name: String, value: String)] = []
         var errors: [String] = []
-        let capacity = maxCells
 
         for (i, raw) in text.components(separatedBy: .newlines).enumerated() {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") { continue }
+            if line.hasPrefix("@") {
+                let parts = line.dropFirst().split(maxSplits: 1, whereSeparator: \.isWhitespace)
+                let key = parts.first.map(String.init) ?? ""
+                let value = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : ""
+                guard allowed.contains(key.lowercased()) else {
+                    errors.append("line \(i + 1): unknown directive \"@\(key)\"")
+                    continue
+                }
+                guard !value.isEmpty else {
+                    errors.append("line \(i + 1): @\(key) needs a value")
+                    continue
+                }
+                directives.append((i + 1, key.lowercased(), value))
+                continue
+            }
             let fields = line.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
             guard fields.count == 3, !fields[0].isEmpty else {
                 errors.append("line \(i + 1): expected \"label | icon | action\"")
                 continue
             }
-            guard let action = parseAction(fields[2]) else {
+            var actionText = fields[2]
+            let staysOpen = actionText.range(of: #"^(?i)stay\s+"#, options: .regularExpression).map {
+                actionText.removeSubrange($0)
+                return true
+            } ?? false
+            guard let action = parseAction(actionText) else {
                 errors.append("line \(i + 1): unknown action \"\(fields[2])\"")
                 continue
             }
-            guard parsed.count < capacity else {
-                errors.append("line \(i + 1): more than \(capacity) cells; ignored")
-                continue
-            }
-            parsed.append((fields[0], fields[1] == "-" || fields[1].isEmpty ? nil : fields[1], action))
+            parsed.append((i + 1, fields[0], fields[1] == "-" || fields[1].isEmpty ? nil : fields[1], action, staysOpen))
         }
-        let columns = columns(for: parsed.count)
-        let cells = parsed.enumerated().map { n, c in
-            PanelCell(c.label, action: c.action, icon: c.icon, column: n % columns, row: n / columns)
+        let empty = leading(directives)
+        let capacity = maxCells - empty
+        for c in parsed.dropFirst(capacity) {
+            errors.append("line \(c.line): more than \(maxCells) cells; ignored")
         }
-        let rows = max(1, (cells.count + columns - 1) / columns)
-        return (ConfigPanel(name: name, columns: columns, rows: rows, cells: cells), errors)
+        let blanks = (0..<empty).map { _ in PanelCell("", action: .sequence([]), column: 0, row: 0) }
+        let kept = parsed.prefix(capacity).map {
+            PanelCell($0.label, action: $0.action, icon: $0.icon, column: 0, row: 0, staysOpen: $0.staysOpen)
+        }
+        // A short last row stretches to fill the pad, so no corner is left empty. The grid
+        // is counted in units fine enough for both widths: with 3 cells, 2 per row, the
+        // first two are 1 unit wide and the third is 2.
+        let all = blanks + kept
+        let perRow = columns(for: all.count)
+        let short = all.count % perRow
+        let shared = gcd(perRow, max(short, 1))
+        let (fullSpan, shortSpan) = short == 0 ? (1, 1) : (short / shared, perRow / shared)
+        let columns = perRow * fullSpan
+        let cells = all.enumerated().map { n, c in
+            var cell = c
+            let span = short > 0 && n >= all.count - short ? shortSpan : fullSpan
+            cell.column = (n % perRow) * span
+            cell.columnSpan = span
+            cell.row = n / perRow
+            return cell
+        }
+        let rows = max(1, (cells.count + perRow - 1) / perRow)
+        return (ConfigPanel(name: name, columns: columns, rows: rows, cells: cells), directives, errors)
     }
+
+    private static func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
 
     static func parseAction(_ s: String) -> CellAction? {
         // Split on ";" only where an action name follows, so URLs keep their semicolons.
@@ -140,16 +192,16 @@ public enum DevPad {
         #   type TEXT    type text into the front app
         #   send TEXT    type text, then press Return (slash commands, prompts)
         #   keys KEYS    press a shortcut: cmd+k, esc, shift+tab, cmd+shift+o
-        # Changes apply the next time the deck opens.
+        # Start the action with "stay" to keep the deck open after the tap:
+        #   Next tab | arrow.right | stay keys ctrl+tab
+        # Changes apply the next time the deck opens. Pads for one app go in the Pads
+        # folder (menu bar: Open Pads Folder…).
 
-        T3       | @app:T3 Code (Nightly) | safari http://localhost:3773/ ; safari http://100.70.46.2:3773/
-        Cursor   | @app           | app Cursor
-        Claude   | @app           | app Claude
-        Terminal | @app           | app Terminal
+        T3       | @app        | app T3 Code (Beta)
+        T3 Box   | server.rack | safari http://100.70.46.2:3773/
+        Terminal | @app        | app Terminal
 
         # More ideas:
-        # T3 Mac   | laptopcomputer | safari http://localhost:3773/
-        # T3 Box   | server.rack    | safari http://100.70.46.2:3773/
         # SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
         # Murmur   | @app           | app Murmur
         # Focus    | moon.fill      | shortcut Toggle Focus

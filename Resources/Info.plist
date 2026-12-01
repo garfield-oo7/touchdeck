@@ -32,5 +32,10 @@
 	<string>The Dev pad switches to a Safari tab that already shows the page you tapped, instead of opening a new one.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

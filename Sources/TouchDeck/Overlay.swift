@@ -237,6 +237,12 @@ final class DeckView: NSView {
     private func drawCell(_ cell: PanelCell, index: Int) {
         let r = viewRect(layout.cellRect(cell, in: panel)).insetBy(dx: 5, dy: 5)
         let path = NSBezierPath(roundedRect: r, xRadius: 14, yRadius: 14)
+        if cell.threadTile == .empty {
+            NSColor.white.withAlphaComponent(0.07).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+            return
+        }
         let color: NSColor
         if state.flashedCells.contains(index) {
             color = NSColor.controlAccentColor.withAlphaComponent(0.85)
@@ -247,11 +253,22 @@ final class DeckView: NSView {
         }
         color.setFill()
         path.fill()
-        if let image = iconImage(for: cell) {
+        if case let .thread(threadState) = cell.threadTile {
+            let lit = state.flashedCells.contains(index) || state.highlightedCells.contains(index)
+            drawThreadTile(cell.label, state: threadState, in: r, path: path, lit: lit)
+        } else if let image = iconImage(for: cell) {
+            // The icon and its label sit in the middle of the cell as one block. Symbols
+            // differ in height, so each gets the same slot and the labels in a row line up.
             let s = image.size
-            image.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY + 2, width: s.width, height: s.height))
-            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY - 16),
-                     font: .systemFont(ofSize: 13, weight: .semibold), alpha: 0.9, maxWidth: r.width - 14)
+            let slot: CGFloat = cell.icon?.hasPrefix(ConfigPanel.appIcon) == true ? 40 : 34
+            let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+            let labelHeight = ceil(font.ascender - font.descender)
+            let gap: CGFloat = 5
+            let bottom = r.midY - (slot + gap + labelHeight) / 2
+            image.draw(in: NSRect(x: r.midX - s.width / 2, y: bottom + labelHeight + gap + (slot - s.height) / 2,
+                                  width: s.width, height: s.height))
+            drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: bottom + labelHeight / 2),
+                     font: font, alpha: 0.9, maxWidth: r.width - 14)
         } else if layout.sliderCount > 0, let detail = state.cellDetails[index] {   // Controls buttons only
             // The device in use; tapping switches to the next one.
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY + 8),
@@ -264,6 +281,49 @@ final class DeckView: NSView {
             drawText(cell.label, centeredAt: NSPoint(x: r.midX, y: r.midY),
                      font: .systemFont(ofSize: size, weight: cell.label.count <= 2 ? .medium : .semibold), alpha: 0.95,
                      maxWidth: r.width - 14)
+        }
+    }
+
+    /// The colour that marks a thread's state; idle threads have none.
+    private static func mark(_ state: ThreadState) -> NSColor? {
+        switch state {
+        case .needsYou: return .systemOrange
+        case .running: return .systemBlue
+        case .failed: return .systemRed
+        case .unread: return .systemGreen
+        case .idle: return nil
+        }
+    }
+
+    /// A T3 thread tile: a tint in the state's colour (unless the cell is lit by a finger),
+    /// a dot of it in the corner, and the title centred on up to two lines.
+    private func drawThreadTile(_ title: String, state: ThreadState, in r: NSRect, path: NSBezierPath, lit: Bool) {
+        let mark = Self.mark(state)
+        if let mark, !lit {
+            mark.withAlphaComponent(0.16).setFill()
+            path.fill()
+        }
+        let para = NSMutableParagraphStyle()
+        para.lineBreakMode = .byWordWrapping
+        para.alignment = .center
+        let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: NSColor.white.withAlphaComponent(mark == nil ? 0.6 : 0.95),
+            .paragraphStyle: para,
+        ]
+        let text = NSAttributedString(string: title, attributes: attrs)
+        let lineHeight = ceil(font.boundingRectForFont.height)
+        let box = NSSize(width: r.width - 24, height: lineHeight * 2)
+        let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
+        let height = min(box.height, ceil(text.boundingRect(with: box, options: options).height))
+        // The title sits in the middle of the tile; the dot keeps to the top left corner.
+        text.draw(with: NSRect(x: r.minX + 12, y: r.midY - height / 2, width: box.width, height: height),
+                  options: options)
+        if let mark {
+            let dot: CGFloat = 7
+            mark.setFill()
+            NSBezierPath(ovalIn: NSRect(x: r.minX + 9, y: r.maxY - 9 - dot, width: dot, height: dot)).fill()
         }
     }
 

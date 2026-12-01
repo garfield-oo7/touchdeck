@@ -8,12 +8,16 @@ final class DeckController {
     /// Asks the event tap to close the deck (after a launcher action).
     var onRequestClose: () -> Void = {}
     let mic: MicControl
+    private let t3: T3Link
     private let output = OutputVolumeControl()
     let controls: [Control]
     private var micIndex: Int { controls.firstIndex { $0 === mic }! }
 
+    /// The screens for this opening of the deck, chosen by the app in front at `show()`.
+    /// Kept until the next `show()`, so the indices below stay valid.
+    private var screens: [DeckScreen]
     private var screenIndex: Int
-    private var screen: Screen { store.screens[screenIndex] }
+    private var screen: DeckScreen { screens[screenIndex] }
 
     private lazy var overlay = OverlayPanel(layout: screen.layout, panel: screen.panel)
     private lazy var tracker = TouchTracker(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
@@ -33,10 +37,13 @@ final class DeckController {
     /// Closing after a launcher action; cancelled if the action fails, so its note shows.
     private var pendingClose: DispatchWorkItem?
 
-    init(murmur: MurmurLink) {
+    init(murmur: MurmurLink, t3: T3Link) {
         mic = MicControl(murmur: murmur)
+        self.t3 = t3
         controls = [BrightnessControl(), output, mic]
-        screenIndex = store.defaultIndex
+        UserDefaults.standard.removeObject(forKey: "selectedPanel")       // older settings
+        UserDefaults.standard.removeObject(forKey: "selectedPanelName")
+        (screens, screenIndex) = store.screens(for: nil)
         Multitouch.shared.onFrame = { [weak self] frame in self?.handle(frame) }
         ActionRunner.onFailure = { [weak self] message in self?.actionFailed(message) }
     }
@@ -72,9 +79,13 @@ final class DeckController {
         }
         isShowing = true
         Log.app.info("deck shown (\(latched ? "tapped" : "held", privacy: .public))")
-        // The Dev pad file may have been edited; devices may have come or gone.
+        // The pad files may have been edited; devices may have come or gone.
         store.reloadIfChanged()
-        screenIndex = store.defaultIndex
+        (screens, screenIndex) = store.screens(for: PanelStore.frontApp())
+        if let i = screens.firstIndex(where: { $0.threadSlots > 0 }) {
+            t3.beginOpen(slotCount: screens[i].threadSlots)
+            fillThreadTiles(i)
+        }
         overlay.deckView.setScreen(layout: screen.layout, panel: screen.panel, direction: nil)
         tracker = TouchTracker(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
         // Hold-to-repeat on ⌫ follows System Settings → Keyboard → Key repeat.
@@ -83,7 +94,7 @@ final class DeckController {
         mic.refresh()
         state = DeckState(sliders: controls.map(sliderState))
         syncTrackerSliders()
-        state.tabs = store.screens.map(\.name)
+        state.tabs = screens.map(\.name)
         state.selectedTab = screenIndex
         refreshDeviceInfo()
         baseHint = latched ? "Tap ⌃ or Esc to close" : nil
@@ -100,7 +111,7 @@ final class DeckController {
             self.apply(self.tracker.tick(at: Self.now()))
             self.flush()
         }
-        showDevPadErrors()
+        showErrors()
     }
 
     func hide() {
@@ -120,6 +131,14 @@ final class DeckController {
         overlay.dismiss()
     }
 
+    /// After sleep or a screen lock the old panel can stay off full-screen Spaces (it
+    /// orders in but never appears there), so make a fresh one.
+    func rebuildOverlay() {
+        guard !isShowing else { return }
+        overlay.orderOut(nil)
+        overlay = OverlayPanel(layout: screen.layout, panel: screen.panel)
+    }
+
     private static func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     private func handle(_ frame: [TouchSample]) {
@@ -128,7 +147,11 @@ final class DeckController {
     }
 
     private func apply(_ events: [TouchEvent]) {
+        let startScreen = screenIndex
         for event in events {
+            // A tab tap or swipe in the same frame as a key: the key's cell number belongs to
+            // the screen we just left, so drop the rest of the frame.
+            guard screenIndex == startScreen else { break }
             switch event {
             case let .slider(index, value):
                 guard index < controls.count else { continue }
@@ -141,13 +164,20 @@ final class DeckController {
             case let .swipe(next):
                 goTo(screenIndex + (next ? 1 : -1))
             case let .typed(cell):
+                guard screen.panel.cells.indices.contains(cell),
+                      screen.panel.cells[cell].threadTile != .empty else { continue }
+                if screen.forPage, screen.panel.cells[cell].isPlainKey,
+                   let app = NSWorkspace.shared.frontmostApplication, BrowserPage.isTyping(in: app) {
+                    show(note: Self.typingInPage)
+                    continue
+                }
                 let action = screen.panel.cells[cell].action
                 if case let .command(command) = action {
                     run(command)
                     flash(cell)
                     continue
                 }
-                if action.closesDeck {
+                if action.closesDeck, !screen.panel.cells[cell].staysOpen {
                     // Let the flash show, then get out of the way of the app being opened.
                     // Scheduled first, so a failing action can cancel it.
                     pendingClose?.cancel()
@@ -176,7 +206,7 @@ final class DeckController {
 
     /// Switches screens (swipe or tab); stops at the ends.
     private func goTo(_ index: Int) {
-        guard index != screenIndex, store.screens.indices.contains(index) else { return }
+        guard index != screenIndex, screens.indices.contains(index) else { return }
         let forward = index > screenIndex
         screenIndex = index
         tracker.switchScreen(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
@@ -187,16 +217,38 @@ final class DeckController {
         state.flashedCells = []
         state.pressedButtons = []
         if screen.isControls { refreshDeviceInfo() }
-        showDevPadErrors()
+        showErrors()
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
-    /// On the Dev pad, shows the first line of DevPad.txt that was skipped, so a typo
-    /// doesn't just make a button vanish.
-    private func showDevPadErrors() {
-        guard screen.name == DevPad.name, let first = store.devPadErrors.first else { return }
-        let more = store.devPadErrors.count > 1 ? " (+\(store.devPadErrors.count - 1) more)" : ""
-        show(note: "DevPad.txt \(first)\(more)")
+    /// T3 Code's threads changed: refill the tiles in place. Every cell stays where it was,
+    /// so a finger resting on the pad keeps its cell.
+    func t3Changed() {
+        guard isShowing, let i = screens.firstIndex(where: { $0.threadSlots > 0 }) else { return }
+        fillThreadTiles(i)
+        guard i == screenIndex else { return }
+        tracker.refreshPanel(screen.panel)
+        overlay.deckView.setScreen(layout: screen.layout, panel: screen.panel, direction: nil)
+        if t3.failed { show(note: Self.t3Unavailable) }
+    }
+
+    private static let t3Unavailable = "T3 threads unavailable"
+    /// A site pad's key was held back because a text field on the page has focus.
+    private static let typingInPage = "A text box on the page has focus. Close the deck, click the video, then reopen"
+
+    /// Puts the link's threads on screen `index`'s tiles.
+    private func fillThreadTiles(_ index: Int) {
+        screens[index].panel = T3Threads.panel(base: screens[index].panel, slots: t3.slots,
+                                               environmentID: t3.environmentID ?? "")
+    }
+
+    /// Shows the first line of the screen's file that was skipped, so a typo doesn't
+    /// just make a button vanish; on the T3 pad, says when its threads couldn't be read.
+    private func showErrors() {
+        if screen.threadSlots > 0, t3.failed, screen.errors.isEmpty { return show(note: Self.t3Unavailable) }
+        guard let first = screen.errors.first else { return }
+        let more = screen.errors.count > 1 ? " (+\(screen.errors.count - 1) more)" : ""
+        show(note: "\(first)\(more)")
     }
 
     private func run(_ command: DeckCommand) {
@@ -225,6 +277,9 @@ final class DeckController {
 
     /// Menu: open the Dev pad's text file for editing.
     func editDevPad() { store.editDevPad() }
+
+    /// Menu: open the folder of app pads.
+    func openPadsFolder() { store.openPadsFolder() }
 
     private func buttonSliders() -> Set<Int> {
         guard screen.isControls else { return [] }
