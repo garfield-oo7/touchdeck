@@ -214,4 +214,36 @@ final class TouchTrackerTests: XCTestCase {
         XCTAssertEqual(t.tick(at: 11.4).count, 3)
         XCTAssertEqual(t.tick(at: 11.42), [], "no backlog after the cap")
     }
+
+    // MARK: T3 tiles refreshing under a finger
+
+    private func tiles(_ titles: [String?]) -> ConfigPanel {
+        let pad = AppPad.parse(name: T3Pad.name, text: T3Pad.defaultText)
+        let slots = titles.map { $0.map { T3Thread(id: $0, title: $0, state: .running, recency: .distantPast) } }
+        return T3Threads.panel(base: pad.panel, slots: slots + Array(repeating: nil, count: 8 - slots.count),
+                               environmentID: "e")
+    }
+
+    func testRefreshingTilesKeepsARestingFinger() {
+        let layout = DeckLayout.panelScreen(tabCount: 3)
+        let before = tiles(["a"])
+        var tracker = TouchTracker(layout: layout, panel: before)
+        let r = layout.cellRect(before.cells[0], in: before)
+        _ = tracker.process([TouchSample(id: 1, x: r.x + r.width / 2, y: r.y + r.height / 2, state: 4)])
+        tracker.refreshPanel(tiles(["a", "b"]))
+        XCTAssertEqual(tracker.highlightedCells, [0])
+        XCTAssertEqual(tracker.process([]), [.typed(cell: 0)])
+        XCTAssertEqual(tracker.panel.cells[1].label, "b", "the new contents are in place")
+    }
+
+    func testAPanelOfAnotherShapeStillDropsTheFinger() {
+        let layout = DeckLayout.panelScreen(tabCount: 3)
+        let before = tiles(["a"])
+        var tracker = TouchTracker(layout: layout, panel: before)
+        let r = layout.cellRect(before.cells[0], in: before)
+        _ = tracker.process([TouchSample(id: 1, x: r.x + r.width / 2, y: r.y + r.height / 2, state: 4)])
+        tracker.refreshPanel(NumpadPanel())
+        XCTAssertTrue(tracker.highlightedCells.isEmpty)
+        XCTAssertEqual(tracker.process([]), [])
+    }
 }

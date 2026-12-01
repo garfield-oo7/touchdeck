@@ -76,9 +76,15 @@ public struct TouchTracker {
     /// Changing screens swaps the layout; see `switchScreen`.
     public private(set) var layout: DeckLayout
     /// Switching panels drops the fingers on the old grid, so they don't type on the new one.
+    /// `refreshPanel` keeps them when only the cells' contents change.
     public var panel: Panel {
-        didSet { fingers = fingers.filter { $0.value.capture != .panel } }
+        get { grid }
+        set {
+            grid = newValue
+            fingers = fingers.filter { $0.value.capture != .panel }
+        }
     }
+    private var grid: Panel
     /// Sliders whose icon zone acts as a button.
     public private(set) var buttons: Set<Int>
     public private(set) var fingers: [Int: Finger] = [:]
@@ -105,8 +111,20 @@ public struct TouchTracker {
 
     public init(layout: DeckLayout, panel: Panel, buttons: Set<Int> = []) {
         self.layout = layout
-        self.panel = panel
+        self.grid = panel
         self.buttons = buttons
+    }
+
+    /// Swaps in `new`. When it has the same grid with every cell in the same place (the T3
+    /// pad's tiles after a refresh), fingers on the panel stay and type the new cell on lift;
+    /// otherwise they are dropped, as when setting `panel`.
+    public mutating func refreshPanel(_ new: Panel) {
+        let place = { (c: PanelCell) in [c.column, c.row, c.columnSpan, c.rowSpan] }
+        if new.columns == grid.columns, new.rows == grid.rows, new.cells.map(place) == grid.cells.map(place) {
+            grid = new
+        } else {
+            panel = new
+        }
     }
 
     /// Tabs currently under the finger that pressed them.

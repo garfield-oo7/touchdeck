@@ -2,30 +2,57 @@ import AppKit
 import TouchDeckCore
 
 enum Snapshot {
-    /// Draws one screen of the deck with fake touches: "controls", "dev" or "numpad".
-    static func render(to path: String, screen name: String = "dev") -> Bool {
-        let devPad = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText).panel
-        let screens: [(String, Panel, DeckLayout)] = [
-            ("Controls", ControlsPanel(), .controlsScreen(tabCount: 3)),
-            (DevPad.name, devPad, .panelScreen(tabCount: 3)),
-            ("Numpad", NumpadPanel(), .panelScreen(tabCount: 3)),
-        ]
-        guard let selected = screens.firstIndex(where: { $0.0.lowercased() == name.lowercased() }) else {
+    /// The app in front for each screen that can be drawn. Controls and Dev show with no
+    /// app pad.
+    static let fronts: [String: FrontApp?] = [
+        "controls": nil,
+        "dev": nil,
+        "t3": FrontApp(bundleID: "com.t3tools.t3code", name: "T3 Code (Beta)"),
+        "youtube": FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+        "numpad": FrontApp(bundleID: "com.microsoft.Excel", name: "Microsoft Excel"),
+    ]
+
+    /// Made-up threads for the T3 pad's tiles, one in each state plus an empty tile.
+    static let fakeThreads: [T3Thread?] = ([
+        ("Approve the database migration plan", .needsYou), ("Fix login redirect", .running),
+        ("Add dark mode to the settings page and every dialog that opens from it", .running),
+        ("Upgrade the build to Swift 6", .failed), ("Write release notes for 0.2", .unread),
+        ("Tidy the README", .idle), ("Profile the startup path", .idle), nil,
+    ] as [(String, ThreadState)?]).enumerated().map { i, t in
+        t.map { T3Thread(id: "fake-\(i)", title: $0.0, state: $0.1, recency: .distantPast) }
+    }
+
+    /// Draws one screen of the deck with fake touches: "controls", "dev", "t3", "youtube" or
+    /// "numpad".
+    /// Uses the default pads, never the user's files.
+    static func render(to path: String, screen name: String = "controls") -> Bool {
+        guard let front = fronts[name.lowercased()] else {
             fputs("snapshot: unknown screen \(name)\n", stderr)
             return false
         }
-        let (_, panel, layout) = screens[selected]
+        let devPad = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText).panel
+        let screens = DeckScreens.compose(front: front, devPad: devPad).screens
+        guard let selected = screens.firstIndex(where: { $0.name.lowercased() == name.lowercased() }) else {
+            fputs("snapshot: unknown screen \(name)\n", stderr)
+            return false
+        }
+        let slots = screens[selected].threadSlots
+        let panel = slots > 0
+            ? T3Threads.panel(base: screens[selected].panel, slots: Array(fakeThreads.prefix(slots)), environmentID: "snapshot")
+            : screens[selected].panel
+        let layout = screens[selected].layout
         let view = DeckView(layout: layout, panel: panel)
         view.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
         view.drawsBackdrop = true
 
-        // A finger resting on a cell (Claude, 5) or, on Controls, on the volume slider.
+        // A finger resting on a cell (T3 Box, 5, Continue, Play/Pause) or, on Controls, on the
+        // volume slider.
         var tracker = TouchTracker(layout: layout, panel: panel)
         var samples: [TouchSample] = []
         if layout.sliderCount > 0 {
             samples.append(TouchSample(id: 1, x: layout.sliderRect(1).x + layout.sliderRect(1).width / 2,
                                        y: layout.sliderY(value: 0.25), state: 4))
-        } else if let touched = panel.cells.firstIndex(where: { $0.label == "Claude" || $0.label == "5" }) {
+        } else if let touched = panel.cells.firstIndex(where: { ["T3 Box", "5", "Continue", "Play/Pause"].contains($0.label) }) {
             let r = layout.cellRect(panel.cells[touched], in: panel)
             samples.append(TouchSample(id: 2, x: r.x + r.width / 2, y: r.y + r.height / 2, state: 4))
         }
@@ -33,13 +60,13 @@ enum Snapshot {
         view.state = DeckState(
             sliders: [
                 .init(name: "Brightness", icon: "sun.max.fill", value: 0.45),
-                .init(name: "Volume", icon: "speaker.wave.2.fill", value: 0.25, detail: "EarPods", canCycle: true),
-                .init(name: "Mic", icon: "mic.fill", value: 0.52, detail: "EarPods", canCycle: true, live: true),
+                .init(name: "Volume", icon: "speaker.slash.fill", value: 0.25, detail: "EarPods", isButton: true),
+                .init(name: "Mic", icon: "mic.fill", value: 0.52, detail: "EarPods", isButton: true, live: true),
             ],
             highlightedCells: tracker.highlightedCells,
             touches: tracker.fingers.values.map(\.position),
             hint: "Tap ⌃ or Esc to close",
-            tabs: screens.map(\.0),
+            tabs: screens.map(\.name),
             selectedTab: selected,
             cellDetails: [0: "External", 1: "External Headphones"])
 

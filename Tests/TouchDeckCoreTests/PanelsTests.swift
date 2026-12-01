@@ -13,7 +13,7 @@ final class ConfigPanelTests: XCTestCase {
             Fifth  | - | app Safari
             """)
         XCTAssertEqual(errors, [])
-        XCTAssertEqual(p.columns, 3, "5 cells → 3 per row")
+        XCTAssertEqual(p.cells.map(\.row), [0, 0, 0, 1, 1], "5 cells → 3 per row")
         XCTAssertEqual(p.rows, 2)
         XCTAssertEqual(p.cells.map(\.label), ["T3 Mac", "Cursor", "Box", "Up", "Fifth"])
         XCTAssertEqual(p.cells[0].action, .safari("http://localhost:3773/"))
@@ -21,7 +21,6 @@ final class ConfigPanelTests: XCTestCase {
         XCTAssertNil(p.cells[1].icon, "- means no icon")
         XCTAssertNil(p.cells[2].icon, "empty means no icon")
         XCTAssertEqual(p.cells[3].action, .shell("open -na Ghostty --args -e ssh lostcase"))
-        XCTAssertEqual(p.cells[4].column, 1)
         XCTAssertEqual(p.cells[4].row, 1)
     }
 
@@ -36,6 +35,30 @@ final class ConfigPanelTests: XCTestCase {
         XCTAssertEqual(p.cells.map(\.label), ["Ok"])
         XCTAssertEqual(errors.count, 4)
         XCTAssertTrue(errors[1].hasPrefix("line 2:"))
+    }
+
+    /// A short last row leaves no hole: its cells share the full width of the pad.
+    func testShortLastRowFillsThePad() {
+        let layout = DeckLayout.panelScreen(tabCount: 2)
+        func widths(_ count: Int) -> [[Double]] {
+            let text = (1...count).map { "C\($0) | - | app X" }.joined(separator: "\n")
+            let p = ConfigPanel.parse(name: "Dev", text: text).panel
+            let rects = p.cells.map { layout.cellRect($0, in: p) }
+            // Every point in a cell's rect belongs to that cell.
+            for (i, r) in rects.enumerated() {
+                XCTAssertEqual(layout.cellIndex(at: Point(x: r.x + r.width / 2, y: r.y + r.height / 2), in: p), i)
+            }
+            return (0..<p.rows).map { row in
+                zip(p.cells, rects).filter { $0.0.row == row }.map { ($0.1.width * 1000).rounded() / 1000 }
+            }
+        }
+        XCTAssertEqual(widths(1), [[1]])
+        XCTAssertEqual(widths(3), [[0.5, 0.5], [1]])
+        XCTAssertEqual(widths(4), [[0.5, 0.5], [0.5, 0.5]])
+        XCTAssertEqual(widths(5), [[0.333, 0.333, 0.333], [0.5, 0.5]])
+        XCTAssertEqual(widths(7), [[0.333, 0.333, 0.333], [0.333, 0.333, 0.333], [1]])
+        XCTAssertEqual(widths(10), [[0.25, 0.25, 0.25, 0.25], [0.25, 0.25, 0.25, 0.25], [0.5, 0.5]])
+        XCTAssertEqual(widths(11).last, [0.333, 0.333, 0.333])
     }
 
     func testCapsAtSixteenCells() {
@@ -56,15 +79,32 @@ final class ConfigPanelTests: XCTestCase {
     func testDefaultDevPadParsesCleanly() {
         let (p, errors) = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText)
         XCTAssertEqual(errors, [])
-        XCTAssertEqual(p.cells.map(\.label), ["T3", "Cursor", "Claude", "Terminal"])
-        XCTAssertEqual(p.columns, 2)
+        XCTAssertEqual(p.cells.map(\.label), ["T3", "T3 Box", "Terminal"])
         XCTAssertEqual(p.rows, 2)
-        XCTAssertEqual(p.cells[0].action, .sequence([.safari("http://localhost:3773/"),
-                                                     .safari("http://100.70.46.2:3773/")]))
-        XCTAssertEqual(p.cells[0].icon, "@app:T3 Code (Nightly)")
-        XCTAssertEqual(p.cells[1].action, .app("Cursor"))
-        XCTAssertEqual(p.cells[3].action, .app("Terminal"))
-        XCTAssertEqual(p.cells[3].icon, ConfigPanel.appIcon)
+        XCTAssertEqual(p.cells[0].action, .app("T3 Code (Beta)"))
+        XCTAssertEqual(p.cells[0].icon, ConfigPanel.appIcon)
+        XCTAssertEqual(p.cells[1].action, .safari("http://100.70.46.2:3773/"))
+        XCTAssertEqual(p.cells[2].action, .app("Terminal"))
+    }
+
+    func testStayKeepsTheDeckOpen() {
+        let (p, errors) = ConfigPanel.parse(name: DevPad.name, text: """
+            Up    | - | stay keys cmd+opt+up
+            Twice | - | STAY send /compact ; keys return
+            Go    | - | keys cmd+opt+up
+            """)
+        XCTAssertEqual(errors, [])
+        XCTAssertEqual(p.cells.map(\.staysOpen), [true, true, false])
+        XCTAssertEqual(p.cells[0].action, .key(KeyStroke(keyCode: 0x7E, modifiers: [.command, .option])))
+        XCTAssertEqual(p.cells[1].action, .sequence([.send("/compact"), .key(KeyStroke(keyCode: 0x24))]))
+        XCTAssertTrue(p.cells[0].action.closesDeck, "the action alone would close it")
+    }
+
+    func testDirectivesAreErrorsInTheDevPad() {
+        let (p, errors) = ConfigPanel.parse(name: DevPad.name, text: "@app com.apple.Safari\nOk | - | app Cursor")
+        XCTAssertEqual(p.cells.map(\.label), ["Ok"])
+        XCTAssertEqual(errors.count, 1)
+        XCTAssertTrue(errors[0].hasPrefix("line 1:"))
     }
 
     func testSemicolonJoinsActions() {
@@ -77,6 +117,23 @@ final class ConfigPanelTests: XCTestCase {
     func testSemicolonsInsideAnActionStay() {
         XCTAssertEqual(ConfigPanel.parseAction("shell cd /tmp; ls; echo hi"), .shell("cd /tmp; ls; echo hi"))
         XCTAssertEqual(ConfigPanel.parseAction("url http://x/?a=1;b=2"), .url("http://x/?a=1;b=2"))
+    }
+
+    func testShellTakesTheRestOfTheLine() {
+        // `type` is also a zsh builtin; it must not start a new step inside a command.
+        XCTAssertEqual(ConfigPanel.parseAction("shell cd ~/x; type -a node"), .shell("cd ~/x; type -a node"))
+        XCTAssertEqual(ConfigPanel.parseAction("shell make; app Finder; url http://x/"),
+                       .shell("make; app Finder; url http://x/"))
+        XCTAssertEqual(ConfigPanel.parseAction("app Ghostty ; shell cd /tmp; keys esc"),
+                       .sequence([.app("Ghostty"), .shell("cd /tmp; keys esc")]))
+        XCTAssertNil(ConfigPanel.parseAction("shell"))
+    }
+
+    func testShortcutAction() {
+        XCTAssertEqual(ConfigPanel.parseAction("shortcut Toggle Focus"), .shortcut("Toggle Focus"))
+        XCTAssertEqual(ConfigPanel.parseAction("app Music; shortcut Play Mix"),
+                       .sequence([.app("Music"), .shortcut("Play Mix")]))
+        XCTAssertFalse(CellAction.shortcut("X").closesDeck, "you see whether it worked")
     }
 
     func testSplitsOnlyBeforeAnActionWithAnArgument() {

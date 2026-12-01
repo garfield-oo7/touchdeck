@@ -2,19 +2,23 @@
 
 Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a glass panel appears. Your fingers on the trackpad map straight onto it.
 
-| Controls | Dev (opens first) | Numpad |
-|---|---|---|
-| ![Controls](docs/controls.png) | ![Dev](docs/dev.png) | ![Numpad](docs/numpad.png) |
+| Controls | Dev | T3 (in T3 Code) | YouTube (on a video page) | Numpad (in Excel, Numbers, Calculator) |
+|---|---|---|---|---|
+| ![Controls](docs/controls.png) | ![Dev](docs/dev.png) | ![T3](docs/t3.png) | ![YouTube](docs/youtube.png) | ![Numpad](docs/numpad.png) |
 
 ## Using it
 
 - **Open:** tap Control (it stays open) or hold it (it closes when you let go).
 - **Close:** tap Control again or press Escape (or let go of Control, if you held it). Other keys go to your app as usual and leave the deck open.
+- **Screens:** Controls, then a pad for the app in front if it has one, then Dev. The deck opens on the app's pad, or on Controls when there is none. In T3 Code that's the T3 pad; on a YouTube video in Safari or Firefox it's the YouTube pad; in Excel, Numbers and Calculator it's the Numpad. You can add pads for other apps and sites (see below).
 - **Switch screens:** swipe two fingers right to go to the screen on the right (left for the one on the left), or tap a name in the strip at the top.
 - **Controls:**
   - Slide one finger up or down a column to set brightness, volume or mic level. Sliders only follow a single finger, so a two-finger swipe across them leaves them alone.
-  - **Switch mic** and **Switch speakers** show the mic and output in use; tap one to switch to the next. Tapping the device name under a slider does the same. iPhone (Continuity) mics and virtual devices are skipped; the menu bar lists them all.
-- **Dev:** tap **T3** to open T3 Code on the Mac and on the dev box in Safari, or tap **Cursor**, **Claude** or **Terminal** to open that app. The deck closes afterwards.
+  - **Switch mic** and **Switch speakers** show the mic and output in use; tap one to switch to the next. iPhone (Continuity) mics and virtual devices are skipped; the menu bar lists them all.
+  - Tap the button under the Volume or Mic slider to mute or unmute the output or the slider's mic. While muted, its icon is crossed out.
+- **Dev:** tap **T3** to open T3 Code, **T3 Box** to open T3 on the dev box in Safari, or **Terminal**. The deck closes afterwards.
+- **T3:** the top two rows are your T3 Code threads. Tap one to open it (see [T3 threads](#t3-threads)). Below them, **Stop** the running turn, change the effort (**Effort -** and **Effort +** keep the deck open, so you can tap twice), or send a ready-made prompt: **Continue**, **Retry**, **Review**, **Compact**, **Push**.
+- **YouTube:** play or pause, skip 10 seconds, change speed, captions, mute, theater, fullscreen and miniplayer. These buttons press YouTube's own shortcuts and keep the deck open. Restart and **Next video** sit in the bottom corners, away from the seek buttons. If a text box on the page has focus (search, a comment), the keys would type there, so the deck holds them back and asks you to click the page first.
 - **Numpad:** lift your finger on a key to type it. Rest on **⌫** to keep deleting.
 
 Ctrl-shortcuts (Ctrl-C, Ctrl-click, …) keep working: they never open the deck. While the deck is up, the cursor stays still and clicks are ignored.
@@ -23,29 +27,66 @@ Ctrl-shortcuts (Ctrl-C, Ctrl-click, …) keep working: they never open the deck.
 
 ```sh
 scripts/install.sh          # build, sign, install to ~/Applications, launch
-scripts/uninstall.sh        # remove it (add --keep-panels to keep your Dev pad)
+scripts/uninstall.sh        # remove it (add --keep-panels to keep your pads)
 ```
 
-On first launch, grant **Accessibility** in the setup window. That's the only permission. Safari asks once whether TouchDeck may control it, so T3 can reuse open tabs.
+On first launch, grant **Accessibility** in the setup window. That's the only permission. Safari asks once whether TouchDeck may control it, so `safari` buttons (T3 Box) can reuse open tabs.
 
 TouchDeck opens at login (toggle it in the menu bar), and its menu has settings and device pickers.
 
 The install script signs with a local certificate ("TouchDeck Dev", or your existing "Murmur Dev"), so permissions survive rebuilds. Without one, you have to grant Accessibility again after each install.
 
-## Customize the Dev pad
+## Customize
 
 Menu bar → **Edit Dev Pad…** opens a text file. One button per line:
 
 ```
-# label  | icon                   | action
-T3       | @app:T3 Code (Nightly) | safari http://localhost:3773/ ; safari http://100.70.46.2:3773/
-Cursor   | @app                   | app Cursor
-SSH Box  | terminal.fill          | shell open -na Ghostty --args -e ssh lostcase
+# label  | icon          | action
+T3 Box   | server.rack   | safari http://100.70.46.2:3773/
+Terminal | @app          | app Terminal
+SSH Box  | terminal.fill | shell open -na Ghostty --args -e ssh lostcase
+Next tab | arrow.right   | stay keys ctrl+tab
 ```
 
-- **Actions:** `safari URL` (reuses an open tab), `url URL`, `app NAME`, `shell COMMAND`, `type TEXT`, `send TEXT` (types it, then Return), `keys SHORTCUT` (`cmd+shift+m`, `esc`). Join several with `;`.
+- **Actions:** `safari URL` (reuses an open tab), `url URL`, `app NAME`, `shell COMMAND`, `shortcut NAME` (runs a [Shortcuts](https://support.apple.com/guide/shortcuts-mac/welcome/mac) shortcut, e.g. one that toggles a Focus), `type TEXT`, `send TEXT` (types it, then Return), `keys SHORTCUT` (`cmd+shift+m`, `esc`). Join several with `;`. `shell` takes the rest of the line, semicolons included, so put it last.
 - **Icons:** an [SF Symbol](https://developer.apple.com/sf-symbols/) name, `@app` (the app's own icon), `@app:NAME`, or `-` for none.
-- The next time the deck opens, it uses the new file.
+- The next time the deck opens, it uses the new file. If a line can't be read, the screen says which one at the top. When an action fails (no such app, a shortcut errors), the deck stays open and says why.
+- `shortcut` buttons keep the deck open; app and URL buttons close it. Start an action with `stay` to keep the deck open anyway, for a button you tap several times in a row.
+
+### App pads
+
+Menu bar → **Open Pads Folder…** opens `~/Library/Application Support/TouchDeck/Pads`, with `T3.txt` and `YouTube.txt` in it to start from. Each `NAME.txt` there is a pad, and NAME is its tab. It uses the Dev pad's lines plus one or more `@app` lines saying which app it's for, by bundle id or by name:
+
+```
+@app com.t3tools.t3code
+Stop     | stop.fill       | keys cmd+opt+.
+Effort + | plus.circle     | stay keys cmd+opt+up
+Retry    | arrow.clockwise | send Try again.
+```
+
+- While that app is in front, the deck opens on its pad. A file without an `@app` or `@site` line never shows.
+- `@site ADDRESS` shows the pad while the browser in front is on a page whose address starts with ADDRESS. `https://`, `www.` and case don't matter, so `@site youtube.com/watch` matches `https://www.youtube.com/watch?v=…` but not `music.youtube.com` or YouTube's search results. A site match wins over an app match. TouchDeck reads the address field with its Accessibility permission. Tested in Safari and Firefox.
+- `@t3-threads N` puts N tiles for your T3 Code threads before the buttons, from 1 to 12. The T3 pad starts with `@t3-threads 8`. Tiles and buttons share the 16 cells.
+- Your file wins over the T3 pad, the YouTube pad and the Numpad for the same app or site. If two files claim one app, the first by name wins.
+- To see what the deck would show for an app, and any lines it skipped: `TouchDeck --screens com.t3tools.t3code` (see Development).
+
+## T3 threads
+
+The T3 pad shows your T3 Code threads, one per tile. Tap a tile to open that thread in T3 Code. The deck closes.
+
+The colour on a tile says what the thread needs:
+
+- Orange: the agent waits for your answer or approval.
+- Blue: it's running.
+- Red: its last run failed.
+- Green: a run finished since you last opened the thread.
+- No colour: nothing new.
+
+Tiles fill in that order, newest first within a colour. A thread keeps its tile while it stays among the best eight, so tiles don't reshuffle between opens. A refresh while the deck is open fills empty tiles and updates the others where they are. It never moves a thread to another tile.
+
+Only threads you started and haven't settled show. Subagent, archived and snoozed threads are left out. Threads on the dev box are not included.
+
+TouchDeck reads the threads from T3 Code's local server, whose address is in `~/.t3/userdata/server-runtime.json`. It reads them when the deck opens and when T3 Code comes to the front. The server wants a token, so TouchDeck mints a read-only one with the `t3` command (`~/.t3/bin/t3 auth session issue --scope orchestration:read`). The token stays in memory and is never written to disk. If the threads can't be read, the deck says "T3 threads unavailable" and keeps the tiles it had.
 
 ## Murmur
 
@@ -55,11 +96,14 @@ If [Murmur](https://github.com/garfield-oo7/murmur) is running, the mic slider c
 
 ```sh
 swift build && swift test
-swift run TouchDeck --snapshot out.png --screen controls   # draw a screen, no permissions needed
+swift run TouchDeck --snapshot out.png --screen t3   # draw a screen (controls, dev, t3, youtube, numpad), no permissions needed
+swift run TouchDeck --screens com.microsoft.Excel    # the tabs for an app (bundle id or name), from your pad files
+swift run TouchDeck --screens 'https://www.youtube.com/watch?v=x'   # the tabs for that page open in Safari
+swift run TouchDeck --t3-threads                     # the thread tiles a fresh deck would show, read from T3 Code
 /usr/bin/log stream --info --predicate 'subsystem == "com.garfield.touchdeck"'   # live logs
 ```
 
-`Sources/TouchDeckCore` holds the pure, tested logic: layout, gestures, typing guard, Dev pad format and Murmur matching. `Sources/TouchDeck` is the app. `Sources/CTouch` binds the private MultitouchSupport and DisplayServices frameworks, and `probes/` holds the original feasibility checks.
+`Sources/TouchDeckCore` holds the pure, tested logic: layout, gestures, typing guard, the pad format, which screens show for which app, which T3 threads get a tile, and Murmur matching. `Sources/TouchDeck` is the app. `Sources/CTouch` binds the private MultitouchSupport and DisplayServices frameworks, and `probes/` holds the original feasibility checks.
 
 ## Known limits
 

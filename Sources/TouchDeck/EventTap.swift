@@ -26,6 +26,14 @@ final class EventTap {
         apply(guardMachine.handle(.dismiss, at: now()))
     }
 
+    /// Closes the deck and forgets any half-finished Control press (sleep, wake, screen
+    /// lock), then picks up the keys actually held now.
+    func reset() {
+        dismiss()
+        let (control, others) = Self.modifiers(CGEventSource.flagsState(.combinedSessionState))
+        apply(guardMachine.handle(.resync(control: control, others: others), at: now()))
+    }
+
     func setTapToToggle(_ on: Bool) {
         Self.tapToToggle = on
         guardMachine.tapToToggle = on

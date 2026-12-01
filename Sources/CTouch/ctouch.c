@@ -105,14 +105,31 @@ bool td_audio_set_device_volume(uint32_t device, bool input, float volume) {
     Float32 vol = volume;
     if (AudioObjectSetPropertyData(device, &v, 0, NULL, sizeof(vol), &vol) != noErr) return false;
     // Raising output volume should also unmute, like the volume keys do.
-    if (!input && volume > 0) {
-        AudioObjectPropertyAddress m = {kAudioDevicePropertyMute, scope, kAudioObjectPropertyElementMain};
-        UInt32 mute = 0;
-        Boolean settable = false;
-        if (AudioObjectHasProperty(device, &m) && AudioObjectIsPropertySettable(device, &m, &settable) == noErr && settable)
-            AudioObjectSetPropertyData(device, &m, 0, NULL, sizeof(mute), &mute);
-    }
+    if (!input && volume > 0) td_audio_set_device_mute(device, false, false);
     return true;
+}
+
+bool td_audio_get_device_mute(uint32_t device, bool input, bool *muted) {
+    if (device == kAudioObjectUnknown) return false;
+    AudioObjectPropertyAddress m = {kAudioDevicePropertyMute,
+        input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain};
+    if (!AudioObjectHasProperty(device, &m)) return false;
+    UInt32 v = 0;
+    UInt32 sz = sizeof(v);
+    if (AudioObjectGetPropertyData(device, &m, 0, NULL, &sz, &v) != noErr) return false;
+    *muted = v != 0;
+    return true;
+}
+
+bool td_audio_set_device_mute(uint32_t device, bool input, bool muted) {
+    if (device == kAudioObjectUnknown) return false;
+    AudioObjectPropertyAddress m = {kAudioDevicePropertyMute,
+        input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain};
+    Boolean settable = false;
+    if (!AudioObjectHasProperty(device, &m) || AudioObjectIsPropertySettable(device, &m, &settable) != noErr || !settable)
+        return false;
+    UInt32 v = muted ? 1 : 0;
+    return AudioObjectSetPropertyData(device, &m, 0, NULL, sizeof(v), &v) == noErr;
 }
 
 bool td_audio_get_volume(bool input, float *volume) {

@@ -4,7 +4,7 @@
 #
 #   scripts/uninstall.sh               # asks before removing
 #   scripts/uninstall.sh --yes         # no questions
-#   scripts/uninstall.sh --keep-panels # keep ~/Library/Application Support/TouchDeck (Dev pad)
+#   scripts/uninstall.sh --keep-panels # keep ~/Library/Application Support/TouchDeck (your pads)
 #
 # The signing identity is left in your keychain; the end of the output says how to
 # delete it.

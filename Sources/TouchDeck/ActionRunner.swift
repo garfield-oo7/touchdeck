@@ -3,6 +3,10 @@ import TouchDeckCore
 
 /// Carries out a panel cell's action.
 enum ActionRunner {
+    /// Called on the main thread when an action fails, with a short message for the deck.
+    /// The failure also beeps.
+    static var onFailure: (String) -> Void = { _ in }
+
     /// Runs `action`; `done` is called on the main thread once it has been handed off
     /// (Safari scripted, app opened), so a sequence runs its steps in order.
     static func run(_ action: CellAction, done: @escaping () -> Void = {}) {
@@ -24,13 +28,18 @@ enum ActionRunner {
         case let .safari(url):
             openInSafari(url, done: done)
         case let .url(string):
-            if let url = URL(string: string) { NSWorkspace.shared.open(url) } else { fail("bad URL \(string)") }
+            if let url = URL(string: string) { NSWorkspace.shared.open(url) } else { fail("Bad URL: \(string)") }
             done()
         case let .app(name):
             openApp(name, done: done)
         case let .shell(command):
             launch("/bin/zsh", ["-lc", command])   // don't wait for long-running commands
             done()
+        case let .shortcut(name):
+            launch("/usr/bin/shortcuts", ["run", name]) { status in
+                if status != 0 { fail("Shortcut \"\(name)\" failed") }
+                done()
+            }
         case .command:
             done()   // handled by DeckController, which owns the controls
         case let .sequence(actions):
@@ -97,14 +106,14 @@ enum ActionRunner {
     private static func openApp(_ name: String, done: @escaping () -> Void) {
         let workspace = NSWorkspace.shared
         guard let appURL = appURL(name) else {
-            fail("no app named \(name)")
+            fail("No app named \(name)")
             return done()
         }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         workspace.openApplication(at: appURL, configuration: config) { _, error in
             DispatchQueue.main.async {
-                if let error { fail("couldn't open \(name): \(error.localizedDescription)") }
+                if let error { fail("Couldn't open \(name): \(error.localizedDescription)") }
                 done()
             }
         }
@@ -122,7 +131,7 @@ enum ActionRunner {
             DispatchQueue.main.async { done?(status) }
         }
         do { try p.run() } catch {
-            fail("couldn't run \(tool): \(error.localizedDescription)")
+            fail("Couldn't run \(tool): \(error.localizedDescription)")
             done?(-1)
         }
     }
@@ -130,6 +139,7 @@ enum ActionRunner {
     private static func fail(_ message: String) {
         Log.app.error("\(message, privacy: .public)")
         NSSound.beep()
+        onFailure(message)
     }
 }
 

@@ -35,6 +35,8 @@ public enum CellAction: Equatable {
     case app(String)
     /// Run a shell command (zsh, in the background).
     case shell(String)
+    /// Run a shortcut from the Shortcuts app, by name.
+    case shortcut(String)
     /// Several actions, one after another (e.g. open two T3 Code tabs).
     case sequence([CellAction])
     /// Something the deck itself does (the Controls screen's buttons).
@@ -42,11 +44,12 @@ public enum CellAction: Equatable {
 
     /// Launch-type actions close a tapped-open deck; you're off to another app. So do
     /// typed text, prompts and shortcuts (⌘⇧M opens a picker you'll want to use). Plain
-    /// keys (the numpad) and deck commands keep it open.
+    /// keys (the numpad), deck commands and shortcuts (mostly toggles, such as a Focus)
+    /// keep it open.
     public var closesDeck: Bool {
         switch self {
         case let .key(key): return !key.modifiers.isEmpty
-        case .command: return false
+        case .command, .shortcut: return false
         case let .sequence(actions): return actions.contains { $0.closesDeck }
         default: return true
         }
@@ -73,6 +76,11 @@ public struct PanelCell: Equatable {
     public var rowSpan: Int
     /// Keeps typing while a finger rests on it, like holding a key down.
     public var repeats: Bool
+    /// Keeps the deck open after a tap, whatever `action.closesDeck` says (`stay` in a pad
+    /// file), for a button you press several times in a row.
+    public var staysOpen: Bool
+    /// Set on the T3 pad's thread tiles: the thread's state, or an empty tile.
+    public var threadTile: ThreadTile? = nil
 
     public init(_ label: String, _ key: KeyStroke, column: Int, row: Int, columnSpan: Int = 1, rowSpan: Int = 1,
                 repeats: Bool = false) {
@@ -81,11 +89,18 @@ public struct PanelCell: Equatable {
     }
 
     public init(_ label: String, action: CellAction, icon: String? = nil, column: Int, row: Int,
-                columnSpan: Int = 1, rowSpan: Int = 1, repeats: Bool = false) {
+                columnSpan: Int = 1, rowSpan: Int = 1, repeats: Bool = false, staysOpen: Bool = false) {
         self.label = label; self.action = action; self.icon = icon
         self.column = column; self.row = row
         self.columnSpan = columnSpan; self.rowSpan = rowSpan
         self.repeats = repeats
+        self.staysOpen = staysOpen
+    }
+
+    /// A key a web page may take as its own shortcut: no Command or Control held.
+    public var isPlainKey: Bool {
+        guard case let .key(k) = action else { return false }
+        return k.modifiers.isDisjoint(with: [.command, .control])
     }
 
     /// The keystroke, for key cells.
@@ -152,6 +167,7 @@ public struct NumpadPanel: Panel {
 /// Switch mic
 /// Switch speakers
 /// ```
+/// Muting is the icon button under the Volume and Mic sliders.
 public struct ControlsPanel: Panel {
     public let name = "Controls"
     public let columns = 1
@@ -160,6 +176,11 @@ public struct ControlsPanel: Panel {
         PanelCell("Switch mic", action: .command(.nextInput), column: 0, row: 0),
         PanelCell("Switch speakers", action: .command(.nextOutput), column: 0, row: 1),
     ]
+
+    /// Index of the button that runs `command`.
+    public func index(of command: DeckCommand) -> Int? {
+        cells.firstIndex { $0.action == .command(command) }
+    }
 
     public init() {}
 }

@@ -4,7 +4,8 @@ import TouchDeckCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let murmur = MurmurLink()
-    private lazy var deck = DeckController(murmur: murmur)
+    private let t3 = T3Link()
+    private lazy var deck = DeckController(murmur: murmur, t3: t3)
     private let tap = EventTap()
     private let permissions = Permissions()
     private lazy var setup = SetupWindowController(permissions: permissions) { [weak self] in self?.tap.isRunning ?? false }
@@ -25,9 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap.onHide = { [weak self] in self?.deck.hide() }
 
         murmur.onChange = { [weak self] in self?.deck.murmurChanged() }
+        t3.onChange = { [weak self] in self?.deck.t3Changed() }
         deck.onRequestClose = { [weak self] in self?.tap.dismiss() }
         _ = deck
         murmur.start()
+        t3.start()
+        closeDeckOnSleepAndWake()
 
         deviceCount = Multitouch.shared.start()
         Log.app.notice("\(self.deviceCount) multitouch device(s)")
@@ -49,6 +53,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         deck.hide()
+    }
+
+    /// A deck left open across sleep or a screen lock can come back stuck: the guard
+    /// thinks it's showing and the panel isn't. Close it on the way down and again on
+    /// the way up, so the next Control press starts fresh. The panel is rebuilt too: an old
+    /// one stopped showing over full-screen apps after a wake.
+    private func closeDeckOnSleepAndWake() {
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [Notification.Name] = [
+            NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+            NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+        ]
+        for name in names {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                Log.app.notice("\(note.name.rawValue, privacy: .public): closing the deck")
+                self?.tap.reset()
+                self?.deck.hide()
+                self?.deck.rebuildOverlay()
+            }
+        }
     }
 
     private func startTap() -> Bool {
@@ -78,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addItem(item("Edit Dev Pad…", #selector(editDevPad)))
+        menu.addItem(item("Open Pads Folder…", #selector(openPadsFolder)))
         menu.addItem(.separator())
 
         menu.addItem(deviceMenu("Microphone", input: true))
@@ -133,6 +159,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func editDevPad() { deck.editDevPad() }
+
+    @objc private func openPadsFolder() { deck.openPadsFolder() }
 
     @objc private func resetMic() { deck.resetMicSensitivity() }
 

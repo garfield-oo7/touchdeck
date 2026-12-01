@@ -61,5 +61,9 @@ CFStringRef td_audio_copy_device_uid(uint32_t device);
 // Virtual main volume of a specific device, in the input or output scope.
 bool td_audio_get_device_volume(uint32_t device, bool input, float *volume);
 bool td_audio_set_device_volume(uint32_t device, bool input, float volume);
+// Mute of a specific device. Get returns false if the device has no mute; set returns
+// false if it can't be muted.
+bool td_audio_get_device_mute(uint32_t device, bool input, bool *muted);
+bool td_audio_set_device_mute(uint32_t device, bool input, bool muted);
 
 #endif
