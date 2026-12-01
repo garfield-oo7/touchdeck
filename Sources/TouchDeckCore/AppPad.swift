@@ -28,6 +28,8 @@ public struct AppPad {
     public var apps: [String]
     /// Address prefixes from the `@site` lines, as written.
     public var sites: [String]
+    /// Address prefixes restricted to a browser bundle id by `@site-in`.
+    private var browserSites: [(browserID: String, address: String)] = []
     /// Its first `threadSlots` cells are thread tiles, empty until filled.
     public var panel: Panel
     /// From `@t3-threads`; 0 without it.
@@ -54,9 +56,12 @@ public struct AppPad {
     /// `@site youtube.com/watch` matches `https://www.youtube.com/watch?v=x`.
     public func matchesPage(_ app: FrontApp) -> Bool {
         guard let page = app.page.map(Self.normalized) else { return false }
-        return sites.contains { site in
+        func matchesAddress(_ site: String) -> Bool {
             let prefix = Self.normalized(site)
             return !prefix.isEmpty && page.hasPrefix(prefix)
+        }
+        return sites.contains(where: matchesAddress) || browserSites.contains { rule in
+            app.bundleID?.caseInsensitiveCompare(rule.browserID) == .orderedSame && matchesAddress(rule.address)
         }
     }
 
@@ -75,7 +80,7 @@ public struct AppPad {
     public static func parse(name: String, text: String) -> AppPad {
         var slots = 0
         var slotErrors: [String] = []
-        let result = ConfigPanel.parse(name: name, text: text, directives: ["app", "site", "t3-threads"]) { directives in
+        let result = ConfigPanel.parse(name: name, text: text, directives: ["app", "site", "site-in", "t3-threads"]) { directives in
             for d in directives where d.name == "t3-threads" {
                 if let n = Int(d.value), (1...maxThreadSlots).contains(n) { slots = n } else {
                     slotErrors.append("line \(d.line): @t3-threads takes a number from 1 to \(maxThreadSlots)")
@@ -86,9 +91,22 @@ public struct AppPad {
         var errors = result.errors + slotErrors
         let apps = result.directives.filter { $0.name == "app" }.map(\.value)
         let sites = result.directives.filter { $0.name == "site" }.map(\.value)
-        if apps.isEmpty && sites.isEmpty { errors.insert("has no @app or @site line, so it never shows", at: 0) }
+        var browserSites: [(browserID: String, address: String)] = []
+        for directive in result.directives where directive.name == "site-in" {
+            let parts = directive.value.split(whereSeparator: { $0.isWhitespace })
+            guard parts.count == 2, !normalized(String(parts[1])).isEmpty else {
+                errors.append("line \(directive.line): expected @site-in BROWSER-BUNDLE-ID ADDRESS")
+                continue
+            }
+            browserSites.append((String(parts[0]), String(parts[1])))
+        }
+        if apps.isEmpty && sites.isEmpty && browserSites.isEmpty {
+            errors.insert("has no valid @app, @site or @site-in rule, so it never shows", at: 0)
+        }
         let panel = T3Threads.panel(base: result.panel, slots: Array(repeating: nil, count: slots), environmentID: "")
-        return AppPad(name: name, apps: apps, sites: sites, panel: panel, threadSlots: slots, errors: errors)
+        var pad = AppPad(name: name, apps: apps, sites: sites, panel: panel, threadSlots: slots, errors: errors)
+        pad.browserSites = browserSites
+        return pad
     }
 
     /// The Numpad, for spreadsheets and Calculator.

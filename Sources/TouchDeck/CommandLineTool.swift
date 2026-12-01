@@ -22,12 +22,14 @@ enum CommandLineTool {
             let ok = Snapshot.render(to: args.count >= 2 ? args[1] : "snapshot.png", screen: screen)
             if !ok { exit(1) }
         case "--screens":
-            // The rest of the line, so an app name needs no quotes. An address stands for
-            // that page open in Safari.
-            let app = args.dropFirst().joined(separator: " ")
-            let isPage = ["http://", "https://"].contains { app.lowercased().hasPrefix($0) }
-            listScreens(for: app.isEmpty ? PanelStore.frontApp()
-                : isPage ? FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: app) : installedApp(app))
+            let arguments = args.dropFirst()
+            if let page = arguments.last, ["https://", "http://"].contains(where: page.lowercased().hasPrefix) {
+                let browser = arguments.dropLast().joined(separator: " ")
+                listScreens(for: installedApp(browser.isEmpty ? "com.apple.Safari" : browser, page: page))
+            } else {
+                let app = arguments.joined(separator: " ")
+                listScreens(for: app.isEmpty ? PanelStore.frontApp() : installedApp(app))
+            }
         case "--t3-threads":
             if !listT3Threads() { exit(1) }
         case "--list-audio":
@@ -39,13 +41,13 @@ enum CommandLineTool {
             }
         case "--help", "-h":
             print("""
-                usage: TouchDeck [--snapshot FILE [--screen SCREEN] | --screens [APP|URL] | --t3-threads |
+                usage: TouchDeck [--snapshot FILE [--screen SCREEN] | --screens [APP] [URL] | --t3-threads |
                                   --list-audio | --unregister-login-item]
                   --snapshot FILE            draw a deck screen with fake touches to a PNG, from the default
                                              pads. SCREEN is controls (the default), dev, t3, youtube,
                                              numpad, browser, keynote, mail, powerpoint or preview
-                  --screens [APP|URL]        list the deck's screens for an app (bundle id or name) or for a page
-                                             open in Safari (an http or https address; default: the app in
+                  --screens [APP] [URL]      list the deck's screens for an app (bundle id or name) or for a page
+                                             open in APP (Safari for a URL alone; default: the app in
                                              front), from your pad files
                   --t3-threads               read T3 Code's threads as the T3 pad does and list its 8 tiles
                   --list-audio               list audio devices and their short names
@@ -103,13 +105,13 @@ enum CommandLineTool {
     /// `app` as the deck would see it in front: the installed app's bundle id and name
     /// when there is one, else `app` as both. A browser that is running brings the page
     /// its window shows (needs Accessibility, so only when the installed app runs this).
-    private static func installedApp(_ app: String) -> FrontApp {
+    private static func installedApp(_ app: String, page: String? = nil) -> FrontApp {
         guard let url = ActionRunner.appURL(app), let bundle = Bundle(url: url) else {
-            return FrontApp(bundleID: app, name: app)
+            return FrontApp(bundleID: app, name: app, page: page)
         }
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle.bundleIdentifier ?? "").first
         return FrontApp(bundleID: bundle.bundleIdentifier, name: url.deletingPathExtension().lastPathComponent,
-                        page: running.flatMap(BrowserPage.address))
+                        page: page ?? running.flatMap(BrowserPage.address))
     }
 
     private static func listAudio() {

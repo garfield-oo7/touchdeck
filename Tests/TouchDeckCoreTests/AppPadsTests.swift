@@ -17,7 +17,7 @@ final class AppPadTests: XCTestCase {
 
     func testPadWithoutAppNeverShows() {
         let pad = AppPad.parse(name: "TextEdit", text: "Bold | - | keys cmd+b")
-        XCTAssertEqual(pad.errors, ["has no @app or @site line, so it never shows"])
+        XCTAssertEqual(pad.errors, ["has no valid @app, @site or @site-in rule, so it never shows"])
         let screens = DeckScreens.compose(front: FrontApp(bundleID: "com.apple.TextEdit", name: "TextEdit"),
                                           devPad: dev, userPads: [pad]).screens
         XCTAssertEqual(screens.map(\.name), ["Controls", "Dev"], "the file name is not an app")
@@ -47,6 +47,26 @@ final class AppPadTests: XCTestCase {
         XCTAssertFalse(pad.matches(page("https://www.youtube.com/watch?v=x")), "a site is not an app")
         XCTAssertTrue(AppPad.parse(name: "X", text: "@site https://WWW.YouTube.com/watch")
             .matchesPage(page("youtube.com/watch?v=x")), "the @site value is normalized too")
+    }
+
+    func testScopedSiteNeedsBothBrowserAndPage() {
+        let scoped = AppPad.parse(name: "My video", text: "@site-in org.mozilla.firefox youtube.com/watch")
+        XCTAssertEqual(scoped.errors, [])
+        let url = "https://www.youtube.com/watch?v=x"
+        func opening(_ id: String, _ page: String?) -> String {
+            let deck = DeckScreens.compose(front: FrontApp(bundleID: id, page: page), devPad: dev, userPads: [scoped])
+            return deck.screens[deck.opening].name
+        }
+        XCTAssertEqual(opening("ORG.MOZILLA.FIREFOX", url), "My video")
+        XCTAssertEqual(opening("com.apple.Safari", url), "YouTube")
+        XCTAssertEqual(opening("org.mozilla.firefox", "youtube.com/results"), "Browser")
+        XCTAssertEqual(opening("org.mozilla.firefox", nil), "Browser")
+    }
+
+    func testIncompleteScopedSiteReportsItsLine() {
+        let pad = AppPad.parse(name: "Video", text: "@site-in org.mozilla.firefox")
+        XCTAssertTrue(pad.errors.contains { $0.hasPrefix("line 1:") })
+        XCTAssertFalse(pad.matchesPage(FrontApp(bundleID: "org.mozilla.firefox", page: "youtube.com/watch")))
     }
 
     func testSiteWithNothingLeftMatchesNoPage() {
