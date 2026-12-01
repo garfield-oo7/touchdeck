@@ -100,6 +100,9 @@ public struct AppPad {
     /// and written there when you open the folder from the menu.
     public static let defaultTexts: [(name: String, text: String)] = [
         (T3Pad.name, T3Pad.defaultText), (YouTubePad.name, YouTubePad.defaultText),
+        (BrowserPad.name, BrowserPad.defaultText), (KeynotePad.name, KeynotePad.defaultText),
+        (MailPad.name, MailPad.defaultText), (PowerPointPad.name, PowerPointPad.defaultText),
+        (PreviewPad.name, PreviewPad.defaultText),
     ]
 }
 
@@ -154,5 +157,129 @@ public enum YouTubePad {
         Fullscreen | arrow.up.left.and.arrow.down.right | keys f
         Miniplayer | pip.enter          | keys i
         Next video | forward.end.fill   | stay keys shift+n
+        """
+}
+
+/// The browser pad's starting contents.
+public enum BrowserPad {
+    public static let name = "Browser"
+
+    public static let defaultText = """
+        # TouchDeck pad for web browsers: pages, tabs, zoom and find.
+        # On a YouTube video the YouTube pad shows instead.
+        # Tested in Safari and Firefox. Chrome, Edge and Brave use the same keys but are untested.
+
+        @app com.apple.Safari
+        @app org.mozilla.firefox
+        @app com.google.Chrome
+        @app com.microsoft.edgemac
+        @app com.brave.Browser
+        Back       | chevron.left          | stay keys cmd+[
+        Forward    | chevron.right         | stay keys cmd+]
+        Find       | magnifyingglass       | keys cmd+f
+        Address    | globe                 | keys cmd+l
+        Zoom out   | minus.magnifyingglass | stay keys cmd+-
+        Zoom in    | plus.magnifyingglass  | stay keys cmd+shift+=
+        Prev match | chevron.up            | stay keys cmd+shift+g
+        Next match | chevron.down          | stay keys cmd+g
+        Reload     | arrow.clockwise       | keys cmd+r
+        New tab    | plus.square           | keys cmd+t
+        Reopen tab | arrow.uturn.backward  | keys cmd+shift+t
+        Close tab  | xmark.square          | keys cmd+w
+        """
+}
+
+/// The Keynote pad's starting contents. Same cells as the PowerPoint pad, with Keynote's keys.
+public enum KeynotePad {
+    public static let name = "Keynote"
+
+    public static let defaultText = """
+        # TouchDeck pad for Keynote: arrange shapes, copy a style, move between slides, play.
+        # The buttons sit where they do on the PowerPoint pad.
+
+        @app com.apple.iWork.Keynote
+        Layer back  | square.3.layers.3d.bottom.filled | stay keys cmd+opt+shift+b
+        Layer up    | square.3.layers.3d.top.filled    | stay keys cmd+opt+shift+f
+        Group       | square.dashed.inset.filled       | keys cmd+opt+g
+        Ungroup     | square.on.square.dashed          | keys cmd+opt+shift+g
+        To back     | arrow.down.to.line               | keys cmd+shift+b
+        Copy style  | paintbrush                       | keys cmd+opt+c
+        Paste style | paintbrush.fill                  | keys cmd+opt+v
+        To front    | arrow.up.to.line                 | keys cmd+shift+f
+        Previous    | chevron.left                     | keys pageup
+        Next        | chevron.right                    | keys pagedown
+        Fit slide   | aspectratio                      | keys cmd+opt+0
+        Play        | play.fill                        | keys cmd+opt+p
+        """
+}
+
+/// The Mail pad's starting contents.
+public enum MailPad {
+    public static let name = "Mail"
+
+    public static let defaultText = """
+        # TouchDeck pad for Mail: reply, file and flag messages.
+        # There is no Send button on purpose. One wrong tap would send an unfinished draft.
+
+        @app com.apple.mail
+        Reply       | arrowshape.turn.up.left   | keys cmd+r
+        Reply all   | arrowshape.turn.up.left.2 | keys cmd+shift+r
+        Forward     | arrowshape.turn.up.right  | keys cmd+shift+f
+        New         | square.and.pencil         | keys cmd+n
+        Read/unread | envelope.badge            | stay keys cmd+shift+u
+        Flag        | flag                      | stay keys cmd+shift+l
+        Filter      | line.3.horizontal.decrease.circle | keys cmd+l
+        Get mail    | tray.and.arrow.down       | keys cmd+shift+n
+        Attach      | paperclip                 | keys cmd+shift+a
+        Sidebar     | sidebar.left              | keys ctrl+cmd+s
+        Junk        | xmark.bin                 | stay keys cmd+shift+j
+        Archive     | archivebox                | stay keys ctrl+cmd+a
+        """
+}
+
+/// The PowerPoint pad's starting contents.
+public enum PowerPointPad {
+    public static let name = "PowerPoint"
+
+    public static let defaultText = """
+        # TouchDeck pad for PowerPoint: arrange shapes, copy a style, move between slides, play.
+        # Play starts from the slide you're on. The Keynote pad has the same buttons.
+
+        @app com.microsoft.Powerpoint
+        Layer back  | square.3.layers.3d.bottom.filled | stay keys cmd+opt+shift+b
+        Layer up    | square.3.layers.3d.top.filled    | stay keys cmd+opt+shift+f
+        Group       | square.dashed.inset.filled       | keys cmd+opt+g
+        Ungroup     | square.on.square.dashed          | keys cmd+opt+shift+g
+        To back     | arrow.down.to.line               | keys cmd+shift+b
+        Copy style  | paintbrush                       | keys cmd+shift+c
+        Paste style | paintbrush.fill                  | keys cmd+shift+v
+        To front    | arrow.up.to.line                 | keys cmd+shift+f
+        Previous    | chevron.left                     | keys pageup
+        Next        | chevron.right                    | keys pagedown
+        Fit slide   | aspectratio                      | keys cmd+opt+o
+        Play        | play.fill                        | keys cmd+return
+        """
+}
+
+/// The Preview pad's starting contents.
+public enum PreviewPad {
+    public static let name = "Preview"
+
+    public static let defaultText = """
+        # TouchDeck pad for Preview: pages, zoom, rotate and markup.
+
+        @app com.apple.Preview
+        Prev page    | chevron.up            | stay keys opt+up
+        Next page    | chevron.down          | stay keys opt+down
+        Zoom out     | minus.magnifyingglass | stay keys cmd+-
+        Zoom in      | plus.magnifyingglass  | stay keys cmd+shift+=
+        Fit          | aspectratio           | keys cmd+9
+        Actual size  | 1.magnifyingglass     | keys cmd+0
+        Rotate left  | rotate.left           | stay keys cmd+l
+        Rotate right | rotate.right          | stay keys cmd+r
+        Thumbnails   | sidebar.left          | keys cmd+opt+2
+        Markup       | pencil.tip.crop.circle | keys cmd+shift+a
+        Highlight    | highlighter           | keys ctrl+cmd+h
+        Full screen  | arrow.up.left.and.arrow.down.right | keys ctrl+cmd+f
         """
 }

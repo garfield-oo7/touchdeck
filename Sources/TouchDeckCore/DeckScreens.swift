@@ -25,8 +25,8 @@ public enum DeckScreens {
     ///
     /// The pad is the first whose `@site` matches the front browser's page, else the first
     /// whose `@app` matches the front app. Pads are tried in this order: user pads by file
-    /// name, then the default T3 and YouTube pads (unless a user pad has the name), then the
-    /// Numpad.
+    /// name, then the default pads in `AppPad.defaultTexts` order (unless a user pad has the
+    /// name), then the Numpad.
     public static func compose(front: FrontApp?, devPad: Panel, devPadErrors: [String] = [],
                                userPads: [AppPad] = []) -> (screens: [DeckScreen], opening: Int) {
         let user = userPads.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

@@ -16,9 +16,9 @@ final class AppPadTests: XCTestCase {
     }
 
     func testPadWithoutAppNeverShows() {
-        let pad = AppPad.parse(name: "Safari", text: "Back | - | keys cmd+[")
+        let pad = AppPad.parse(name: "TextEdit", text: "Bold | - | keys cmd+b")
         XCTAssertEqual(pad.errors, ["has no @app or @site line, so it never shows"])
-        let screens = DeckScreens.compose(front: FrontApp(bundleID: "com.apple.Safari", name: "Safari"),
+        let screens = DeckScreens.compose(front: FrontApp(bundleID: "com.apple.TextEdit", name: "TextEdit"),
                                           devPad: dev, userPads: [pad]).screens
         XCTAssertEqual(screens.map(\.name), ["Controls", "Dev"], "the file name is not an app")
     }
@@ -54,9 +54,16 @@ final class AppPadTests: XCTestCase {
         XCTAssertFalse(pad.matchesPage(FrontApp(name: "Safari", page: "https://www.youtube.com/watch?v=x")))
     }
 
-    func testDefaultYouTubePadParsesCleanly() {
+    func testEveryDefaultPadParsesCleanlyAndCanShow() {
+        for (name, text) in AppPad.defaultTexts {
+            let pad = AppPad.parse(name: name, text: text)
+            XCTAssertEqual(pad.errors, [], name)
+            XCTAssertFalse(pad.apps.isEmpty && pad.sites.isEmpty, name)
+        }
+    }
+
+    func testDefaultYouTubePad() {
         let pad = AppPad.parse(name: YouTubePad.name, text: YouTubePad.defaultText)
-        XCTAssertEqual(pad.errors, [])
         XCTAssertEqual(pad.sites, ["youtube.com/watch"])
         XCTAssertEqual(pad.panel.cells.count, 12)
         XCTAssertEqual(pad.panel.cells.filter(\.staysOpen).map(\.label), ["Slower", "Faster", "Next video"])
@@ -88,9 +95,8 @@ final class AppPadTests: XCTestCase {
         XCTAssertFalse(pad.matches(FrontApp()))
     }
 
-    func testDefaultT3PadParsesCleanly() {
+    func testDefaultT3Pad() {
         let pad = AppPad.parse(name: T3Pad.name, text: T3Pad.defaultText)
-        XCTAssertEqual(pad.errors, [])
         XCTAssertEqual(pad.apps, ["com.t3tools.t3code"])
         XCTAssertEqual(pad.threadSlots, 8)
         let buttons = Array(pad.panel.cells.dropFirst(8))
@@ -140,6 +146,44 @@ final class AppPadTests: XCTestCase {
         XCTAssertEqual(pad.errors.count, 2)
         XCTAssertTrue(pad.errors[0].hasPrefix("line 10:"), pad.errors[0])
         XCTAssertTrue(pad.errors[1].hasPrefix("line 11:"), pad.errors[1])
+    }
+
+    func testMailHasNoSendButton() {
+        let cells = AppPad.parse(name: MailPad.name, text: MailPad.defaultText).panel.cells
+        let send = KeyNames.parse("cmd+shift+d")
+        XCTAssertFalse(cells.contains { $0.key == send }, "Shift-Cmd-D sends the message")
+        XCTAssertFalse(cells.contains { $0.label.localizedCaseInsensitiveContains("send") })
+    }
+
+    func testMailButtonsYouTapThroughAMailboxKeepTheDeckOpen() {
+        let cells = AppPad.parse(name: MailPad.name, text: MailPad.defaultText).panel.cells
+        XCTAssertEqual(cells.filter(\.staysOpen).map(\.label), ["Read/unread", "Flag", "Junk", "Archive"])
+    }
+
+    func testKeynoteAndPowerPointPutTheSameButtonsInTheSameCells() {
+        let keynote = AppPad.parse(name: KeynotePad.name, text: KeynotePad.defaultText).panel.cells
+        let powerPoint = AppPad.parse(name: PowerPointPad.name, text: PowerPointPad.defaultText).panel.cells
+        XCTAssertEqual(keynote.count, 12)
+        XCTAssertEqual(keynote.map { [$0.label, $0.icon ?? "", "\($0.column),\($0.row)"] },
+                       powerPoint.map { [$0.label, $0.icon ?? "", "\($0.column),\($0.row)"] })
+        XCTAssertEqual(keynote.map(\.staysOpen), powerPoint.map(\.staysOpen))
+        let differ = zip(keynote, powerPoint).filter { $0.action != $1.action }.map(\.0.label)
+        XCTAssertEqual(differ, ["Copy style", "Paste style", "Fit slide", "Play"], "only the keys the apps disagree on")
+    }
+
+    func testRepeatedTapsKeepTheDeckOpen() {
+        // Paging, zooming and stepping through matches are tapped several times in a row.
+        let stays: [(String, String, [String])] = [
+            (BrowserPad.name, BrowserPad.defaultText,
+             ["Back", "Forward", "Zoom out", "Zoom in", "Prev match", "Next match"]),
+            (PreviewPad.name, PreviewPad.defaultText,
+             ["Prev page", "Next page", "Zoom out", "Zoom in", "Rotate left", "Rotate right"]),
+        ]
+        for (name, text, labels) in stays {
+            let cells = AppPad.parse(name: name, text: text).panel.cells
+            XCTAssertEqual(cells.count, 12, name)
+            XCTAssertEqual(cells.filter(\.staysOpen).map(\.label), labels, name)
+        }
     }
 
     let dev = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText).panel
@@ -203,11 +247,30 @@ final class DeckScreensTests: XCTestCase {
         XCTAssertEqual(cells.map(\.isPlainKey), [true, true, false, false, false])
     }
 
-    func testOtherYouTubePagesOpenOnControls() {
+    func testOtherYouTubePagesOpenOnTheBrowserPad() {
         check(FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: "https://www.youtube.com/results?search_query=x"),
-              names: ["Controls", "Dev"], opening: 0)
+              names: ["Controls", "Browser", "Dev"], opening: 1)
         check(FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: "https://music.youtube.com/watch?v=x"),
-              names: ["Controls", "Dev"], opening: 0)
+              names: ["Controls", "Browser", "Dev"], opening: 1)
+    }
+
+    func testBrowsersOpenOnTheBrowserPad() {
+        check(FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: "https://example.com/"),
+              names: ["Controls", "Browser", "Dev"], opening: 1)
+        check(FrontApp(bundleID: "com.apple.Safari", name: "Safari"), names: ["Controls", "Browser", "Dev"], opening: 1)
+        check(FrontApp(bundleID: "org.mozilla.firefox", name: "Firefox", page: "example.com/"),
+              names: ["Controls", "Browser", "Dev"], opening: 1)
+        check(FrontApp(bundleID: "com.google.Chrome", name: "Google Chrome"), names: ["Controls", "Browser", "Dev"], opening: 1)
+        XCTAssertEqual(DeckScreens.compose(front: FrontApp(bundleID: "com.apple.Safari", name: "Safari"), devPad: dev)
+            .screens.map(\.forPage), [false, false, false], "an app match, so modifier keys need no page focus")
+    }
+
+    func testOfficeAndAppleAppsOpenOnTheirPads() {
+        check(FrontApp(bundleID: "com.apple.iWork.Keynote", name: "Keynote"), names: ["Controls", "Keynote", "Dev"], opening: 1)
+        check(FrontApp(bundleID: "com.microsoft.Powerpoint", name: "Microsoft PowerPoint"),
+              names: ["Controls", "PowerPoint", "Dev"], opening: 1)
+        check(FrontApp(bundleID: "com.apple.mail", name: "Mail"), names: ["Controls", "Mail", "Dev"], opening: 1)
+        check(FrontApp(bundleID: "com.apple.Preview", name: "Preview"), names: ["Controls", "Preview", "Dev"], opening: 1)
     }
 
     func testSiteMatchBeatsAnAppMatch() {
@@ -219,7 +282,7 @@ final class DeckScreensTests: XCTestCase {
     }
 
     func testOtherAppsOpenOnControls() {
-        check(FrontApp(bundleID: "com.apple.Safari", name: "Safari"), names: ["Controls", "Dev"], opening: 0)
+        check(FrontApp(bundleID: "com.apple.TextEdit", name: "TextEdit"), names: ["Controls", "Dev"], opening: 0)
         check(nil, names: ["Controls", "Dev"], opening: 0)
     }
 
