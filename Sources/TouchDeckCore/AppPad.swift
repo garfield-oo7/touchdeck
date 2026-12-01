@@ -167,7 +167,7 @@ public enum BrowserPad {
     public static let defaultText = """
         # TouchDeck pad for web browsers. It moves between pages and tabs, zooms and finds.
         # On a YouTube video the YouTube pad shows instead.
-        # Chrome, Edge and Brave take the same keys but are untested.
+        # Chrome, Edge and Brave document the same keys.
 
         @app com.apple.Safari
         @app org.mozilla.firefox
