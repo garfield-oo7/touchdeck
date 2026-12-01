@@ -165,9 +165,9 @@ public enum BrowserPad {
     public static let name = "Browser"
 
     public static let defaultText = """
-        # TouchDeck pad for web browsers: pages, tabs, zoom and find.
+        # TouchDeck pad for web browsers. It moves between pages and tabs, zooms and finds.
         # On a YouTube video the YouTube pad shows instead.
-        # Tested in Safari and Firefox. Chrome, Edge and Brave use the same keys but are untested.
+        # Chrome, Edge and Brave take the same keys but are untested.
 
         @app com.apple.Safari
         @app org.mozilla.firefox
@@ -194,7 +194,7 @@ public enum KeynotePad {
     public static let name = "Keynote"
 
     public static let defaultText = """
-        # TouchDeck pad for Keynote: arrange shapes, copy a style, move between slides, play.
+        # TouchDeck pad for Keynote. It arranges shapes, copies styles, moves between slides and plays.
         # The buttons sit where they do on the PowerPoint pad.
 
         @app com.apple.iWork.Keynote
@@ -218,7 +218,7 @@ public enum MailPad {
     public static let name = "Mail"
 
     public static let defaultText = """
-        # TouchDeck pad for Mail: reply, file and flag messages.
+        # TouchDeck pad for Mail, to reply to, file and flag messages.
         # There is no Send button on purpose. One wrong tap would send an unfinished draft.
 
         @app com.apple.mail
@@ -242,7 +242,7 @@ public enum PowerPointPad {
     public static let name = "PowerPoint"
 
     public static let defaultText = """
-        # TouchDeck pad for PowerPoint: arrange shapes, copy a style, move between slides, play.
+        # TouchDeck pad for PowerPoint. It arranges shapes, copies styles, moves between slides and plays.
         # Play starts from the slide you're on. The Keynote pad has the same buttons.
 
         @app com.microsoft.Powerpoint
@@ -266,7 +266,7 @@ public enum PreviewPad {
     public static let name = "Preview"
 
     public static let defaultText = """
-        # TouchDeck pad for Preview: pages, zoom, rotate and markup.
+        # TouchDeck pad for Preview, for pages, zoom, rotation and markup.
 
         @app com.apple.Preview
         Prev page    | chevron.up            | stay keys opt+up
