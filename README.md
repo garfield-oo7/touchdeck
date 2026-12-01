@@ -46,6 +46,16 @@ The install script signs with a local certificate ("TouchDeck Dev", or your exis
 
 ## Customize
 
+### Ask a coding agent
+
+Open this repo in your coding agent, or give a local agent the guide from your installed app. To apply changes, the agent needs write access to `~/Library/Application Support/TouchDeck/` on the Mac that runs TouchDeck. An agent running elsewhere can generate the pad text for you to save there.
+
+> Read `~/Applications/TouchDeck.app/Contents/Resources/customize-with-agent.md`. Add Reply and Archive buttons for Mail. Keep my other buttons and check what will appear when I tap Control.
+
+For an older installation, point your agent to the [same guide in the repo](docs/customize-with-agent.md).
+
+### Edit buttons yourself
+
 Menu bar → **Edit Dev Pad…** opens a text file. One button per line:
 
 ```
@@ -72,8 +82,9 @@ Effort + | plus.circle     | stay keys cmd+opt+up
 Retry    | arrow.clockwise | send Try again.
 ```
 
-- While that app is in front, the deck opens on its pad. A file without an `@app` or `@site` line never shows.
+- While that app is in front, the deck opens on its pad. A file without an `@app`, `@site`, or `@site-in` line never shows.
 - `@site ADDRESS` shows the pad while the browser in front is on a page whose address starts with ADDRESS. `https://`, `www.` and case don't matter, so `@site youtube.com/watch` matches `https://www.youtube.com/watch?v=…` but not `music.youtube.com` or YouTube's search results. A site match wins over an app match. TouchDeck reads the address field with its Accessibility permission. Tested in Safari and Firefox.
+- `@site-in BROWSER-BUNDLE-ID ADDRESS` limits a site rule to one browser. For example, put `@site-in org.mozilla.firefox youtube.com/watch` in `Firefox YouTube.txt` for a Firefox extension. Safari will still use its usual YouTube pad. Preview either browser with `TouchDeck --screens Firefox "https://www.youtube.com/watch?v=x"` or the same command with `Safari`.
 - `@t3-threads N` puts N tiles for your T3 Code threads before the buttons, from 1 to 12. The T3 pad starts with `@t3-threads 8`. Tiles and buttons share the 16 cells.
 - Your file wins over the shipped pads and the Numpad for the same app or site. A file with a shipped pad's name replaces that pad and keeps its place in line, after your other files, so the copies **Open Pads Folder…** writes never hide a pad of your own. If two of your other files claim one app, the first by name wins.
 - To see what the deck would show for an app, and any lines it skipped: `TouchDeck --screens com.t3tools.t3code` (see Development).

@@ -44,6 +44,7 @@ app="build/TouchDeck.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin_dir/TouchDeck" "$app/Contents/MacOS/TouchDeck"
+cp docs/customize-with-agent.md "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 
