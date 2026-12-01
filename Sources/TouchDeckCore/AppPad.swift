@@ -28,7 +28,6 @@ public struct AppPad {
     public var apps: [String]
     /// Address prefixes from the `@site` lines, as written.
     public var sites: [String]
-    /// Address prefixes restricted to a browser bundle id by `@site-in`.
     private var browserSites: [(browserID: String, address: String)] = []
     /// Its first `threadSlots` cells are thread tiles, empty until filled.
     public var panel: Panel
@@ -52,8 +51,7 @@ public struct AppPad {
         return apps.contains { value in ids.contains { $0.caseInsensitiveCompare(value) == .orderedSame } }
     }
 
-    /// True when the app's page starts with a `@site` value, both in `normalized` form, so
-    /// `@site youtube.com/watch` matches `https://www.youtube.com/watch?v=x`.
+    /// Matches a normalized address prefix. An `@site-in` rule also requires the browser's bundle ID.
     public func matchesPage(_ app: FrontApp) -> Bool {
         guard let page = app.page.map(Self.normalized) else { return false }
         func matchesAddress(_ site: String) -> Bool {

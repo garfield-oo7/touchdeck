@@ -16,7 +16,7 @@ If TouchDeck is already installed, go straight to the customization guide. For a
 3. Run `scripts/install.sh`. It builds TouchDeck, installs it to `~/Applications/TouchDeck.app`, and launches it.
 4. The setup window asks for **Accessibility**. Only the person can grant it in System Settings. Wait for them to confirm before trying the deck.
 
-The default Dev pad includes the owner's T3 launchers. Use the person's own destinations when they ask for launchers. The T3 and YouTube pads appear only in matching contexts. See the [pad format and defaults](README.md#customize).
+The default Dev pad includes the owner's T3 launchers. When setting up a new user's Dev pad, replace those launchers with the apps and destinations they use. The T3 and YouTube pads appear only in matching contexts. See the [pad format and defaults](README.md#customize).
 
 ## Changing the code
 

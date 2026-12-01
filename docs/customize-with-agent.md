@@ -16,7 +16,7 @@ You can add or change buttons by editing text files in the person's Mac account.
 
 Only one contextual pad opens at a time. A site match wins over an app match. Within either group, TouchDeck tries custom pad names in filename order, then the shipped pads. A file with a shipped name replaces that pad in its original position. If you override the built-in Numpad for an app, that app opens on your pad.
 
-If `DevPad.txt` is missing and you're working from a checkout, start from `DevPad.defaultText` in `Sources/TouchDeckCore/ConfigPanel.swift`. Writing a partial file replaces the whole default Dev pad. For a change to the built-in T3 or YouTube buttons, **Open Pads Folder…** gives you the complete starting file.
+If `DevPad.txt` is missing and you're working from a checkout, start from `DevPad.defaultText` in `Sources/TouchDeckCore/ConfigPanel.swift`. Writing a partial file replaces the whole default Dev pad. To get the exact actions for a shipped pad, use **Open Pads Folder…** and read its text file. In a checkout, the same definitions are in `Sources/TouchDeckCore/AppPad.swift`. The `--screens` preview lists button labels.
 
 ## Turn the request into buttons
 
@@ -30,7 +30,7 @@ Archive | archivebox.fill              | keys ctrl+cmd+a
 
 Use one or more `@app` or `@site` lines for a contextual pad. An app name works, or get its bundle ID with `osascript -e 'id of app "Mail"'`. For a website use an address prefix such as `@site youtube.com/watch`. Omit matching rules in `DevPad.txt`.
 
-If a request depends on a browser extension, ask which browser has it and which keys the person uses. For a Firefox-only YouTube layout, copy the existing YouTube buttons to `Pads/Firefox YouTube.txt` and **replace** its `@site` line with `@site-in org.mozilla.firefox youtube.com/watch`. A separate `@site` line would still match every browser. Change only the requested buttons in the copy. The original YouTube pad still serves other browsers. For a Firefox-wide pad, use `@app org.mozilla.firefox`.
+If a request depends on a browser extension, ask which browser has it and which keys the person uses. For a Firefox-only YouTube layout, copy the existing YouTube buttons to `Pads/Firefox YouTube.txt` and **replace** its `@site` line with `@site-in org.mozilla.firefox youtube.com/watch`. A separate `@site` line would still match every browser. Change only the requested buttons in the copy. The original YouTube pad still serves other browsers. Use the browser’s bundle ID in `@site-in`. If another custom site pad matches the same page, the first filename wins. For a Firefox-wide pad, use `@app org.mozilla.firefox`.
 
 Each button is `label | icon | action`. Use an SF Symbol name or `-` for no icon. Each pad fits 16 cells, including any cells reserved by `@t3-threads N`. If the pad is full, ask which button to replace.
 

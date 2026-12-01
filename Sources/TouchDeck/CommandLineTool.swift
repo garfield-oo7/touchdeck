@@ -103,8 +103,7 @@ enum CommandLineTool {
     }
 
     /// `app` as the deck would see it in front: the installed app's bundle id and name
-    /// when there is one, else `app` as both. A browser that is running brings the page
-    /// its window shows (needs Accessibility, so only when the installed app runs this).
+    /// when there is one, else `app` as both. An explicit page overrides the address of a running browser.
     private static func installedApp(_ app: String, page: String? = nil) -> FrontApp {
         guard let url = ActionRunner.appURL(app), let bundle = Bundle(url: url) else {
             return FrontApp(bundleID: app, name: app, page: page)
