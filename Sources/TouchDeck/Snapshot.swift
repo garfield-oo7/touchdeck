@@ -10,7 +10,16 @@ enum Snapshot {
         "t3": FrontApp(bundleID: "com.t3tools.t3code", name: "T3 Code (Beta)"),
         "youtube": FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
         "numpad": FrontApp(bundleID: "com.microsoft.Excel", name: "Microsoft Excel"),
+        "browser": FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: "https://example.com/"),
+        "keynote": FrontApp(bundleID: "com.apple.iWork.Keynote", name: "Keynote"),
+        "mail": FrontApp(bundleID: "com.apple.mail", name: "Mail"),
+        "powerpoint": FrontApp(bundleID: "com.microsoft.Powerpoint", name: "Microsoft PowerPoint"),
+        "preview": FrontApp(bundleID: "com.apple.Preview", name: "Preview"),
     ]
+
+    /// The cell a finger rests on, one per screen with a button panel.
+    static let touchedLabels: Set = ["T3 Box", "5", "Continue", "Play/Pause", "Prev match", "Copy style", "Flag",
+                                     "Actual size"]
 
     /// Made-up threads for the T3 pad's tiles, one in each state plus an empty tile.
     static let fakeThreads: [T3Thread?] = ([
@@ -22,8 +31,8 @@ enum Snapshot {
         t.map { T3Thread(id: "fake-\(i)", title: $0.0, state: $0.1, recency: .distantPast) }
     }
 
-    /// Draws one screen of the deck with fake touches: "controls", "dev", "t3", "youtube" or
-    /// "numpad".
+    /// Draws one screen of the deck with fake touches: "controls", "dev", "t3", "youtube",
+    /// "numpad", "browser", "keynote", "mail", "powerpoint" or "preview".
     /// Uses the default pads, never the user's files.
     static func render(to path: String, screen name: String = "controls") -> Bool {
         guard let front = fronts[name.lowercased()] else {
@@ -45,14 +54,14 @@ enum Snapshot {
         view.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
         view.drawsBackdrop = true
 
-        // A finger resting on a cell (T3 Box, 5, Continue, Play/Pause) or, on Controls, on the
-        // volume slider.
+        // A finger resting on the screen's first cell named here, or, on Controls, on the volume
+        // slider.
         var tracker = TouchTracker(layout: layout, panel: panel)
         var samples: [TouchSample] = []
         if layout.sliderCount > 0 {
             samples.append(TouchSample(id: 1, x: layout.sliderRect(1).x + layout.sliderRect(1).width / 2,
                                        y: layout.sliderY(value: 0.25), state: 4))
-        } else if let touched = panel.cells.firstIndex(where: { ["T3 Box", "5", "Continue", "Play/Pause"].contains($0.label) }) {
+        } else if let touched = panel.cells.firstIndex(where: { touchedLabels.contains($0.label) }) {
             let r = layout.cellRect(panel.cells[touched], in: panel)
             samples.append(TouchSample(id: 2, x: r.x + r.width / 2, y: r.y + r.height / 2, state: 4))
         }

@@ -54,8 +54,8 @@ final class PanelStore {
                                 configuration: NSWorkspace.OpenConfiguration())
     }
 
-    /// Opens the Pads folder in Finder, creating it and any missing default pad (T3.txt,
-    /// YouTube.txt).
+    /// Opens the Pads folder in Finder, creating it and writing any default pad it lacks
+    /// (`AppPad.defaultTexts`).
     func openPadsFolder() {
         try? FileManager.default.createDirectory(at: Self.padsFolder, withIntermediateDirectories: true)
         for (name, text) in AppPad.defaultTexts {

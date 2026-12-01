@@ -39,10 +39,11 @@ enum CommandLineTool {
             }
         case "--help", "-h":
             print("""
-                usage: TouchDeck [--snapshot FILE [--screen controls|dev|t3|youtube|numpad] | --screens [APP|URL] |
-                                  --t3-threads | --list-audio | --unregister-login-item]
+                usage: TouchDeck [--snapshot FILE [--screen SCREEN] | --screens [APP|URL] | --t3-threads |
+                                  --list-audio | --unregister-login-item]
                   --snapshot FILE            draw a deck screen with fake touches to a PNG, from the default
-                                             pads (default: controls)
+                                             pads. SCREEN is controls (the default), dev, t3, youtube,
+                                             numpad, browser, keynote, mail, powerpoint or preview
                   --screens [APP|URL]        list the deck's screens for an app (bundle id or name) or for a page
                                              open in Safari (an http or https address; default: the app in
                                              front), from your pad files
