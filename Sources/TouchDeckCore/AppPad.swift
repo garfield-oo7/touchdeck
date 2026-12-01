@@ -184,7 +184,7 @@ public enum BrowserPad {
         Next match | chevron.down          | stay keys cmd+g
         Reload     | arrow.clockwise       | keys cmd+r
         New tab    | plus.square           | keys cmd+t
-        Reopen tab | arrow.uturn.backward  | keys cmd+shift+t
+        Undo close | arrow.uturn.backward  | keys cmd+shift+t
         Close tab  | xmark.square          | keys cmd+w
         """
 }
