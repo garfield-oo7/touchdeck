@@ -25,15 +25,18 @@ public enum DeckScreens {
     ///
     /// The pad is the first whose `@site` matches the front browser's page, else the first
     /// whose `@app` matches the front app. Pads are tried in this order: user pads by file
-    /// name, then the default pads in `AppPad.defaultTexts` order (unless a user pad has the
-    /// name), then the Numpad.
+    /// name, then the shipped pads in `AppPad.defaultTexts` order, then the Numpad. A user
+    /// file named like a shipped pad replaces it in the shipped pads' place, so the copies
+    /// that opening the Pads folder writes never get ahead of the user's own pads.
     public static func compose(front: FrontApp?, devPad: Panel, devPadErrors: [String] = [],
                                userPads: [AppPad] = []) -> (screens: [DeckScreen], opening: Int) {
         let user = userPads.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        let defaults = AppPad.defaultTexts
-            .filter { d in !user.contains { $0.name.caseInsensitiveCompare(d.name) == .orderedSame } }
-            .map { AppPad.parse(name: $0.name, text: $0.text) }
-        let candidates = user + defaults + [AppPad.numpad]
+        func file(named name: String) -> AppPad? {
+            user.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        }
+        let shipped = AppPad.defaultTexts.map { file(named: $0.name) ?? AppPad.parse(name: $0.name, text: $0.text) }
+        let own = user.filter { pad in !AppPad.defaultTexts.contains { file(named: $0.name)?.name == pad.name } }
+        let candidates = own + shipped + [AppPad.numpad]
         let pagePad = front.flatMap { app in candidates.first { $0.matchesPage(app) } }
         let pad = pagePad ?? front.flatMap { app in candidates.first { $0.matches(app) } }
 

@@ -313,4 +313,23 @@ final class DeckScreensTests: XCTestCase {
         let a = AppPad.parse(name: "A", text: "@app safari\nA | - | keys esc")
         check(FrontApp(name: "Safari"), userPads: [b, a], names: ["Controls", "A", "Dev"], opening: 1)
     }
+
+    func testOpeningThePadsFolderNeverHidesYourOwnPad() {
+        let safari = FrontApp(bundleID: "com.apple.Safari", name: "Safari", page: "https://example.com/")
+        let mine = AppPad.parse(name: "My Browser", text: "@app Safari\nMine | - | keys esc")
+        check(safari, userPads: [mine], names: ["Controls", "My Browser", "Dev"], opening: 1)
+        let written = AppPad.parse(name: BrowserPad.name, text: BrowserPad.defaultText + "\n")
+        check(safari, userPads: [mine, written], names: ["Controls", "My Browser", "Dev"], opening: 1)
+        check(FrontApp(bundleID: "org.mozilla.firefox", name: "Firefox"), userPads: [mine, written],
+              names: ["Controls", "Browser", "Dev"], opening: 1)
+    }
+
+    func testFileNamedLikeAShippedPadStillReplacesIt() {
+        let edited = AppPad.parse(name: "browser", text: "@app com.apple.Safari\nOnly | - | keys esc")
+        let screens = DeckScreens.compose(front: FrontApp(bundleID: "com.apple.Safari", name: "Safari"),
+                                          devPad: dev, userPads: [edited]).screens
+        XCTAssertEqual(screens[1].panel.cells.map(\.label), ["Only"])
+        check(FrontApp(bundleID: "org.mozilla.firefox", name: "Firefox"), userPads: [edited],
+              names: ["Controls", "Dev"], opening: 0)
+    }
 }

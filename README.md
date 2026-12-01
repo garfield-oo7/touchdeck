@@ -75,7 +75,7 @@ Retry    | arrow.clockwise | send Try again.
 - While that app is in front, the deck opens on its pad. A file without an `@app` or `@site` line never shows.
 - `@site ADDRESS` shows the pad while the browser in front is on a page whose address starts with ADDRESS. `https://`, `www.` and case don't matter, so `@site youtube.com/watch` matches `https://www.youtube.com/watch?v=…` but not `music.youtube.com` or YouTube's search results. A site match wins over an app match. TouchDeck reads the address field with its Accessibility permission. Tested in Safari and Firefox.
 - `@t3-threads N` puts N tiles for your T3 Code threads before the buttons, from 1 to 12. The T3 pad starts with `@t3-threads 8`. Tiles and buttons share the 16 cells.
-- Your file wins over the shipped pads and the Numpad for the same app or site. A file with a shipped pad's name replaces that pad. If two files claim one app, the first by name wins.
+- Your file wins over the shipped pads and the Numpad for the same app or site. A file with a shipped pad's name replaces that pad and keeps its place in line, after your other files, so the copies **Open Pads Folder…** writes never hide a pad of your own. If two of your other files claim one app, the first by name wins.
 - To see what the deck would show for an app, and any lines it skipped: `TouchDeck --screens com.t3tools.t3code` (see Development).
 
 ## T3 threads
