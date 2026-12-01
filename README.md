@@ -6,11 +6,15 @@ Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a gl
 |---|---|---|---|---|
 | ![Controls](docs/controls.png) | ![Dev](docs/dev.png) | ![T3](docs/t3.png) | ![YouTube](docs/youtube.png) | ![Numpad](docs/numpad.png) |
 
+| Browser (Safari, Firefox, Chrome, Edge, Brave) | Keynote | Mail | PowerPoint | Preview |
+|---|---|---|---|---|
+| ![Browser](docs/browser.png) | ![Keynote](docs/keynote.png) | ![Mail](docs/mail.png) | ![PowerPoint](docs/powerpoint.png) | ![Preview](docs/preview.png) |
+
 ## Using it
 
 - **Open:** tap Control (it stays open) or hold it (it closes when you let go).
 - **Close:** tap Control again or press Escape (or let go of Control, if you held it). Other keys go to your app as usual and leave the deck open.
-- **Screens:** Controls, then a pad for the app in front if it has one, then Dev. The deck opens on the app's pad, or on Controls when there is none. In T3 Code that's the T3 pad; on a YouTube video in Safari or Firefox it's the YouTube pad; in Excel, Numbers and Calculator it's the Numpad. You can add pads for other apps and sites (see below).
+- **Screens:** Controls, then a pad for the app in front if it has one, then Dev. The deck opens on the app's pad, or on Controls when there is none. In T3 Code that's the T3 pad; on a YouTube video in Safari or Firefox it's the YouTube pad, and on other pages the Browser pad; Keynote, Mail, PowerPoint and Preview have their own pads; in Excel, Numbers and Calculator it's the Numpad. You can add pads for other apps and sites (see below).
 - **Switch screens:** swipe two fingers right to go to the screen on the right (left for the one on the left), or tap a name in the strip at the top.
 - **Controls:**
   - Slide one finger up or down a column to set brightness, volume or mic level. Sliders only follow a single finger, so a two-finger swipe across them leaves them alone.
@@ -19,6 +23,10 @@ Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a gl
 - **Dev:** tap **T3** to open T3 Code, **T3 Box** to open T3 on the dev box in Safari, or **Terminal**. The deck closes afterwards.
 - **T3:** the top two rows are your T3 Code threads. Tap one to open it (see [T3 threads](#t3-threads)). Below them, **Stop** the running turn, change the effort (**Effort -** and **Effort +** keep the deck open, so you can tap twice), or send a ready-made prompt: **Continue**, **Retry**, **Review**, **Compact**, **Push**.
 - **YouTube:** play or pause, skip 10 seconds, change speed, captions, mute, theater, fullscreen and miniplayer. These buttons press YouTube's own shortcuts and keep the deck open. Restart and **Next video** sit in the bottom corners, away from the seek buttons. If a text box on the page has focus (search, a comment), the keys would type there, so the deck holds them back and asks you to click the page first.
+- **Browser:** back and forward, find and step through the matches, zoom, the address field, reload, and new, reopened and closed tabs. Back, forward, zoom and the match buttons keep the deck open, so you can tap them several times. Tested in Safari and Firefox. Chrome, Edge and Brave take the same keys.
+- **Keynote and PowerPoint:** the same buttons in the same places. Move a shape one layer back or up, or all the way to the back or front, group and ungroup, copy and paste a style, go to the previous or next slide, fit the slide to the window, and play. The layer buttons keep the deck open.
+- **Mail:** reply, reply all, forward, new message, read or unread, flag, filter, get mail, attach, sidebar, junk and archive. Read/unread, Flag, Junk and Archive keep the deck open, so you can work down a mailbox. There is no Send button, so a wrong tap can't send a draft.
+- **Preview:** previous and next page, zoom, fit, actual size, rotate, thumbnails, markup, highlight and full screen. Paging, zoom and rotate keep the deck open.
 - **Numpad:** lift your finger on a key to type it. Rest on **⌫** to keep deleting.
 
 Ctrl-shortcuts (Ctrl-C, Ctrl-click, …) keep working: they never open the deck. While the deck is up, the cursor stays still and clicks are ignored.
@@ -55,7 +63,7 @@ Next tab | arrow.right   | stay keys ctrl+tab
 
 ### App pads
 
-Menu bar → **Open Pads Folder…** opens `~/Library/Application Support/TouchDeck/Pads`, with `T3.txt` and `YouTube.txt` in it to start from. Each `NAME.txt` there is a pad, and NAME is its tab. It uses the Dev pad's lines plus one or more `@app` lines saying which app it's for, by bundle id or by name:
+Menu bar → **Open Pads Folder…** opens `~/Library/Application Support/TouchDeck/Pads`, with the shipped pads in it to start from: `T3.txt`, `YouTube.txt`, `Browser.txt`, `Keynote.txt`, `Mail.txt`, `PowerPoint.txt` and `Preview.txt`. Each `NAME.txt` there is a pad, and NAME is its tab. It uses the Dev pad's lines plus one or more `@app` lines saying which app it's for, by bundle id or by name:
 
 ```
 @app com.t3tools.t3code
@@ -67,7 +75,7 @@ Retry    | arrow.clockwise | send Try again.
 - While that app is in front, the deck opens on its pad. A file without an `@app` or `@site` line never shows.
 - `@site ADDRESS` shows the pad while the browser in front is on a page whose address starts with ADDRESS. `https://`, `www.` and case don't matter, so `@site youtube.com/watch` matches `https://www.youtube.com/watch?v=…` but not `music.youtube.com` or YouTube's search results. A site match wins over an app match. TouchDeck reads the address field with its Accessibility permission. Tested in Safari and Firefox.
 - `@t3-threads N` puts N tiles for your T3 Code threads before the buttons, from 1 to 12. The T3 pad starts with `@t3-threads 8`. Tiles and buttons share the 16 cells.
-- Your file wins over the T3 pad, the YouTube pad and the Numpad for the same app or site. If two files claim one app, the first by name wins.
+- Your file wins over the shipped pads and the Numpad for the same app or site. A file with a shipped pad's name replaces that pad. If two files claim one app, the first by name wins.
 - To see what the deck would show for an app, and any lines it skipped: `TouchDeck --screens com.t3tools.t3code` (see Development).
 
 ## T3 threads
@@ -96,7 +104,7 @@ If [Murmur](https://github.com/garfield-oo7/murmur) is running, the mic slider c
 
 ```sh
 swift build && swift test
-swift run TouchDeck --snapshot out.png --screen t3   # draw a screen (controls, dev, t3, youtube, numpad), no permissions needed
+swift run TouchDeck --snapshot out.png --screen t3   # draw a screen (controls, dev, t3, youtube, numpad, browser, keynote, mail, powerpoint, preview), no permissions needed
 swift run TouchDeck --screens com.microsoft.Excel    # the tabs for an app (bundle id or name), from your pad files
 swift run TouchDeck --screens 'https://www.youtube.com/watch?v=x'   # the tabs for that page open in Safari
 swift run TouchDeck --t3-threads                     # the thread tiles a fresh deck would show, read from T3 Code

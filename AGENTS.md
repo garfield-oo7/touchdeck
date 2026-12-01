@@ -22,26 +22,28 @@ Work through these steps in order.
 5. **Check each pad.** Run `~/Applications/TouchDeck.app/Contents/MacOS/TouchDeck --screens APP` with a bundle id or app name, or `--screens 'https://...'` with a page address in quotes. It prints the tabs the deck would show, the one it opens on, each button, and an `error:` line for every line it skipped. Fix the file until there are no `error:` lines. The app needs no restart. The deck rereads the files each time it opens. Afterwards, check the app still runs (`pgrep -x TouchDeck`) and `open ~/Applications/TouchDeck.app` if not. It quits when it starts while a `--screens` run is going.
 6. **Hand over.** Tell the person to bring that app or page to the front and tap Control to try it.
 
-Here is a pad for Mail:
+Here is a pad for Calendar:
 
 ```
-@app com.apple.mail
-Reply    | arrowshape.turn.up.left.fill | keys cmd+r
-Archive  | archivebox.fill              | keys ctrl+cmd+a
-Junk     | xmark.bin.fill               | stay keys shift+cmd+j
-New      | square.and.pencil            | keys cmd+n
+@app com.apple.iCal
+Today | calendar                   | keys cmd+t
+Week  | calendar.day.timeline.left | keys cmd+2
+Next  | chevron.right              | stay keys cmd+right
+New   | plus                       | keys cmd+n
 ```
 
-Some of what ships is the owner's own.
+Some pads ship with the app, and some of what ships is the owner's own.
 - The default Dev pad holds the owner's launchers, T3 Code and a T3 box at a private IP. Replace them with the person's.
 - The T3 pad only matters to people who use T3 Code. It never shows otherwise, so leave it.
-- The YouTube pad shows on YouTube video pages. A file named `YouTube.txt` in the Pads folder replaces it.
+- The YouTube pad shows on YouTube video pages.
+- The Browser, Keynote, Mail, PowerPoint and Preview pads show in those apps. The Browser pad covers Safari, Firefox, Chrome, Edge and Brave.
+- A file in the Pads folder with a shipped pad's name (`YouTube.txt`, `Mail.txt`, ...) replaces that pad. Before you write one, read the shipped pad with `--screens` and ask whether the person wants it changed.
 
 ## Changing the code
 
 ```sh
 swift build && swift test
-swift run TouchDeck --snapshot out.png --screen youtube   # draw a screen with fake touches (controls, dev, t3, youtube, numpad)
+swift run TouchDeck --snapshot out.png --screen youtube   # draw a screen with fake touches (controls, dev, t3, youtube, numpad, browser, keynote, mail, powerpoint, preview)
 ```
 
 `Sources/TouchDeckCore` is the pure logic, with tests in `Tests/TouchDeckCoreTests`. It covers layout, gestures, the pad format, and which screens show for which app or page. `Sources/TouchDeck` is the app, including the trackpad, the overlay, actions, and reading the browser's address field. Put new logic in Core with a test. Keep the app side thin. See [Development](README.md#development) for more commands.
