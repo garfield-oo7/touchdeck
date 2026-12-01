@@ -2,6 +2,14 @@
 
 Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a glass panel appears. Your fingers on the trackpad map straight onto it.
 
+## Install with a coding agent
+
+Give this prompt to a coding agent that can run commands on your Mac and read this repository.
+
+> Install TouchDeck on my Mac from https://github.com/garfield-oo7/touchdeck. Follow AGENTS.md, launch the app, and check that it works.
+
+You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Command Line Tools if they're missing. Approve that installer if it appears. On first launch, macOS asks you to grant TouchDeck **Accessibility**. Then hold Control to try the deck.
+
 | Controls | Dev | T3 (in T3 Code) | YouTube (on a video page) | Numpad (in Excel, Numbers, Calculator) |
 |---|---|---|---|---|
 | ![Controls](docs/controls.png) | ![Dev](docs/dev.png) | ![T3](docs/t3.png) | ![YouTube](docs/youtube.png) | ![Numpad](docs/numpad.png) |
@@ -33,10 +41,7 @@ Ctrl-shortcuts (Ctrl-C, Ctrl-click, …) keep working: they never open the deck.
 
 ## Install
 
-```sh
-scripts/install.sh          # build, sign, install to ~/Applications, launch
-scripts/uninstall.sh        # remove it (add --keep-panels to keep your pads)
-```
+From a checkout on your Mac, run `scripts/install.sh` to build, sign, install to `~/Applications`, and launch TouchDeck. To uninstall later, run `scripts/uninstall.sh` (add `--keep-panels` to keep your pads).
 
 On first launch, grant **Accessibility** in the setup window. That's the only permission. Safari asks once whether TouchDeck may control it, so `safari` buttons (T3 Box) can reuse open tabs.
 
