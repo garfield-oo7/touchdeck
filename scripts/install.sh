@@ -107,4 +107,4 @@ if (( open_app )); then
   echo "→ launching"
   open "$DEST"
 fi
-echo "✓ TouchDeck installed. Tap or hold Control to show the deck."
+echo "✓ TouchDeck installed. Tap or hold Control (or your chosen trigger key) to show the deck."
