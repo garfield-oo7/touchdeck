@@ -1,6 +1,6 @@
 # TouchDeck for coding agents
 
-TouchDeck turns a MacBook trackpad into a deck of buttons. The person taps Control, a panel appears, and each finger on the trackpad lands on a button.
+TouchDeck turns a MacBook trackpad into a deck of buttons. The person taps Control (or the trigger key they chose), a panel appears, and each finger on the trackpad lands on a button.
 It shows a pad of buttons for the app in front, or for the site in front in a browser. Pads are plain text files, so you can set it up for someone by writing them.
 
 ## Install TouchDeck for someone
@@ -29,7 +29,7 @@ codesign --verify --strict "$app"
 pgrep -x -u "$(id -u)" TouchDeck
 ```
 
-The preview should list the Controls and Dev tabs. If the process is missing, run `open "$app"` and check again. On first launch, ask the person to enable **TouchDeck** in **System Settings → Privacy & Security → Accessibility**. In **TouchDeck Setup**, have them touch the trackpad, click **Done**, then hold Control to confirm the deck appears. If the Accessibility toggle is on but Setup still waits, use **Relaunch TouchDeck** in that window. Until the person confirms the gesture, report which checks passed and that the gesture check is pending.
+The preview should list the Controls and Dev tabs. If the process is missing, run `open "$app"` and check again. On first launch, ask the person to enable **TouchDeck** in **System Settings → Privacy & Security → Accessibility**. In **TouchDeck Setup**, have them touch the trackpad, click **Done**, then hold Control, or the trigger key they chose, to confirm the deck appears. If the Accessibility toggle is on but Setup still waits, use **Relaunch TouchDeck** in that window. Until the person confirms the gesture, report which checks passed and that the gesture check is pending.
 
 ## Customize an installed deck
 

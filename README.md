@@ -1,6 +1,6 @@
 # TouchDeck
 
-Turn your MacBook trackpad into a control deck. Tap or hold **Control** and a glass panel appears. Your fingers on the trackpad map straight onto it.
+Turn your MacBook trackpad into a control deck. Tap or hold **Control**, or another key you choose, and a glass panel appears. Your fingers on the trackpad map straight onto it.
 
 ## Install with a coding agent
 
@@ -8,7 +8,7 @@ Give this prompt to a coding agent that can run commands on your Mac and read th
 
 > Install TouchDeck on my Mac from https://github.com/garfield-oo7/touchdeck. Follow AGENTS.md, launch the app, and check that it works.
 
-You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Command Line Tools if they're missing. Approve that installer if it appears. On first launch, macOS asks you to grant TouchDeck **Accessibility**. Then hold Control to try the deck.
+You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Command Line Tools if they're missing. Approve that installer if it appears. On first launch, macOS asks you to grant TouchDeck **Accessibility**. Then hold Control (or your chosen trigger key) to try the deck.
 
 | Controls | Dev | T3 (in T3 Code) | YouTube (on a video page) | Numpad (in Excel, Numbers, Calculator) |
 |---|---|---|---|---|
@@ -20,8 +20,10 @@ You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Com
 
 ## Using it
 
-- **Open:** tap Control (it stays open) or hold it (it closes when you let go).
-- **Close:** tap Control again or press Escape (or let go of Control, if you held it). Other keys go to your app as usual and leave the deck open.
+- **Trigger key:** Control opens the deck by default. To use another key, choose it in the menu bar under **Trigger Key**: Control, Option, Right Option, Right Command, or Fn (Globe). With Right Option or Right Command, the left key keeps working as usual. To open the deck only by holding the key, turn off **Tap … to Toggle Deck**.
+- **Fn (Globe):** before you choose it, open **System Settings → Keyboard** and set **Press 🌐 key to** to **Do Nothing**. Otherwise macOS also shows emoji, starts dictation, or switches the input source when you press the key. Some external keyboards don't have it.
+- **Open:** tap the trigger key (the deck stays open) or hold it (the deck closes when you let go).
+- **Close:** tap the trigger key again or press Escape (or let go of the key, if you held it). Other keys go to your app as usual and leave the deck open.
 - **Screens:** Controls, then a pad for the app in front if it has one, then Dev. The deck opens on the app's pad, or on Controls when there is none. In T3 Code that's the T3 pad; on a YouTube video in Safari or Firefox it's the YouTube pad, and on other pages the Browser pad; Keynote, Mail, PowerPoint and Preview have their own pads; in Excel, Numbers and Calculator it's the Numpad. You can add pads for other apps and sites (see below).
 - **Switch screens:** swipe two fingers right to go to the screen on the right (left for the one on the left), or tap a name in the strip at the top.
 - **Controls:**
@@ -37,7 +39,7 @@ You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Com
 - **Preview:** previous and next page, zoom, fit, actual size, rotate, thumbnails, markup, highlight and full screen. Paging, zoom and rotate keep the deck open.
 - **Numpad:** lift your finger on a key to type it. Rest on **⌫** to keep deleting.
 
-Ctrl-shortcuts (Ctrl-C, Ctrl-click, …) keep working: they never open the deck. While the deck is up, the cursor stays still and clicks are ignored.
+Shortcuts that use the trigger key (Ctrl-C, Ctrl-click, Option-E, …) keep working. They never open the deck. While the deck is up, the cursor stays still and clicks are ignored.
 
 ## Install
 
@@ -55,7 +57,7 @@ The install script signs with a local certificate ("TouchDeck Dev", or your exis
 
 Open this repo in your coding agent, or give a local agent the guide from your installed app. To apply changes, the agent needs write access to `~/Library/Application Support/TouchDeck/` on the Mac that runs TouchDeck. An agent running elsewhere can generate the pad text for you to save there.
 
-> Read `~/Applications/TouchDeck.app/Contents/Resources/customize-with-agent.md`. Add Reply and Archive buttons for Mail. Keep my other buttons and check what will appear when I tap Control.
+> Read `~/Applications/TouchDeck.app/Contents/Resources/customize-with-agent.md`. Add Reply and Archive buttons for Mail. Keep my other buttons and check what will appear when I open the deck.
 
 For an older installation, point your agent to the [same guide in the repo](docs/customize-with-agent.md).
 

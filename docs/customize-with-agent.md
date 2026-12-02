@@ -54,4 +54,4 @@ For a site, also check a URL outside the intended prefix. A URL alone previews S
 
 After the preview exits, check that the menu bar app is running with `pgrep -x TouchDeck`. If it stopped, run `open "$HOME/Applications/TouchDeck.app"`.
 
-Tell the person which file changed and which buttons to expect. Have them bring the app or page forward and tap Control. TouchDeck reads the change the next time the deck opens. For a global button, switch to the Dev tab.
+Tell the person which file changed and which buttons to expect. Have them bring the app or page forward and tap Control (or the trigger key they chose). TouchDeck reads the change the next time the deck opens. For a global button, switch to the Dev tab.
