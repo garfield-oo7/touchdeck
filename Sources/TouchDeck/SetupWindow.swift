@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Observation
+import TouchDeckCore
 
 /// First-run setup: the Accessibility permission plus a live trackpad check.
 final class SetupWindowController {
@@ -45,22 +46,29 @@ private struct SetupView: View {
     final class Live {
         var touchSeen = false
         var tapIsRunning = false
+        var trigger = EventTap.triggerKey
     }
     private var touchSeen: Bool { live.touchSeen }
     private var tapIsRunning: Bool { live.tapIsRunning }
+    private var trigger: TriggerKey { live.trigger }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set Up TouchDeck").font(.title2.bold())
-                Text("Hold Control anywhere and your trackpad becomes sliders and a numpad.")
+                Text("Hold \(trigger.name) anywhere and your trackpad becomes sliders and a numpad.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let note = trigger.setupNote {
+                    Text(note)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             SetupRow(icon: "accessibility", title: "Accessibility",
-                     detail: tapIsRunning ? "Watching the Control key." :
-                        "Lets TouchDeck watch the Control key and other keys (so Ctrl-shortcuts never open the deck), block the cursor while the deck is up, and type numpad keys.",
+                     detail: tapIsRunning ? "Watching the \(trigger.name) key." :
+                        "Lets TouchDeck watch the \(trigger.name) key and other keys (so shortcuts with \(trigger.name) never open the deck), block the cursor while the deck is up, and type numpad keys.",
                      isDone: permissions.accessibility && tapIsRunning) {
                 Button("Open Settings") { permissions.requestAccessibility() }
             }
@@ -87,6 +95,7 @@ private struct SetupView: View {
             while !Task.isCancelled {
                 permissions.refresh()
                 live.tapIsRunning = tapRunning()
+                live.trigger = EventTap.triggerKey
                 live.touchSeen = Multitouch.shared.touchSeen
                 try? await Task.sleep(for: .milliseconds(500))
             }

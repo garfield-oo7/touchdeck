@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// A deck left open across sleep or a screen lock can come back stuck: the guard
     /// thinks it's showing and the panel isn't. Close it on the way down and again on
-    /// the way up, so the next Control press starts fresh. The panel is rebuilt too: an old
+    /// the way up, so the next trigger press starts fresh. The panel is rebuilt too: an old
     /// one stopped showing over full-screen apps after a wake.
     private func closeDeckOnSleepAndWake() {
         let center = NSWorkspace.shared.notificationCenter
@@ -94,8 +94,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         let ax = AXIsProcessTrusted()
 
+        let trigger = EventTap.triggerKey
         let status: String
-        if tap.isRunning { status = EventTap.tapToToggle ? "Tap or hold Control to show the deck" : "Hold Control to show the deck" }
+        if tap.isRunning { status = EventTap.tapToToggle ? "Tap or hold \(trigger.name) to show the deck" : "Hold \(trigger.name) to show the deck" }
         else if !ax { status = "Waiting for Accessibility permission" }
         else { status = "Event tap unavailable" }
         menu.addItem(disabled(status))
@@ -114,7 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Setup…", #selector(showSetup)))
         menu.addItem(.separator())
 
-        let toggle = item("Tap Control to Toggle Deck", #selector(toggleTapToToggle))
+        menu.addItem(triggerMenu(trigger))
+        let toggle = item("Tap \(trigger.name) to Toggle Deck", #selector(toggleTapToToggle))
         toggle.state = EventTap.tapToToggle ? .on : .off
         menu.addItem(toggle)
 
@@ -156,6 +158,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if devices.isEmpty { sub.addItem(disabled("No devices")) }
         parent.submenu = sub
         return parent
+    }
+
+    /// Submenu of the keys that can open the deck, current one checked.
+    private func triggerMenu(_ current: TriggerKey) -> NSMenuItem {
+        let parent = NSMenuItem(title: "Trigger Key", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        for key in TriggerKey.allCases {
+            let i = item(key.name, #selector(selectTriggerKey(_:)))
+            i.state = key == current ? .on : .off
+            i.representedObject = key
+            sub.addItem(i)
+        }
+        if let note = current.setupNote {
+            sub.addItem(.separator())
+            sub.addItem(disabled(note))
+        }
+        parent.submenu = sub
+        return parent
+    }
+
+    @objc private func selectTriggerKey(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? TriggerKey else { return }
+        tap.setTriggerKey(key)
     }
 
     @objc private func editDevPad() { deck.editDevPad() }
