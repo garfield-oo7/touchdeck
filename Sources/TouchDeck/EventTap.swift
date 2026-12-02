@@ -135,6 +135,11 @@ final class EventTap {
         }
         let before = guardMachine.state
         let out = guardMachine.handle(input, at: now())
+        // The trigger went down in the middle of a drag (Option-drag to copy). Count the held
+        // button as a click, or the deck would open and swallow the mouse-up.
+        if type == .flagsChanged, Self.mouseButtonHeld {
+            _ = guardMachine.handle(.mouseButtonOrScroll, at: now())
+        }
         if guardMachine.state != before {
             Log.tap.info("guard \(String(describing: before), privacy: .public) → \(String(describing: self.guardMachine.state), privacy: .public) on \(String(describing: input), privacy: .public)")
         }
@@ -169,6 +174,10 @@ final class EventTap {
     }
 
     private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    private static var mouseButtonHeld: Bool {
+        [CGMouseButton.left, .right, .center].contains { CGEventSource.buttonState(.combinedSessionState, button: $0) }
+    }
 }
 
 private extension KeyModifiers {
