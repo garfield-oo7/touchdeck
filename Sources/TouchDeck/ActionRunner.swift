@@ -91,14 +91,15 @@ enum ActionRunner {
         }
     }
 
-    /// Finds an app by path, bundle id, or name in the usual Applications folders.
+    /// Finds an app by path, bundle id, or name in the usual Applications folders (and
+    /// CoreServices, where Finder lives).
     static func appURL(_ name: String) -> URL? {
         if name.hasPrefix("/") || name.hasPrefix("~") {
             return URL(fileURLWithPath: (name as NSString).expandingTildeInPath)
         }
         if let byID = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) { return byID }
         return ["/Applications", "/System/Applications", "/System/Applications/Utilities",
-                NSHomeDirectory() + "/Applications"]
+                NSHomeDirectory() + "/Applications", "/System/Library/CoreServices"]
             .map { URL(fileURLWithPath: "\($0)/\(name).app") }
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
