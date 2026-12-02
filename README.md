@@ -30,7 +30,7 @@ You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Com
   - Slide one finger up or down a column to set brightness, volume or mic level. Sliders only follow a single finger, so a two-finger swipe across them leaves them alone.
   - **Switch mic** and **Switch speakers** show the mic and output in use; tap one to switch to the next. iPhone (Continuity) mics and virtual devices are skipped; the menu bar lists them all.
   - Tap the button under the Volume or Mic slider to mute or unmute the output or the slider's mic. While muted, its icon is crossed out.
-- **Dev:** tap **T3** to open T3 Code, **T3 Box** to open T3 on the dev box in Safari, or **Terminal**. The deck closes afterwards.
+- **Dev:** a launcher for **Finder**, **Terminal**, **Settings** and **Notes**, plus **Screenshot** and **Lock**. The deck closes afterwards. Swap in your own apps and sites (see below).
 - **T3:** the top two rows are your T3 Code threads. Tap one to open it (see [T3 threads](#t3-threads)). Below them, **Stop** the running turn, change the effort (**Effort -** and **Effort +** keep the deck open, so you can tap twice), or send a ready-made prompt: **Continue**, **Retry**, **Review**, **Compact**, **Push**.
 - **YouTube:** play or pause, skip 10 seconds, change speed, captions, mute, theater, fullscreen and miniplayer. These buttons press YouTube's own shortcuts and keep the deck open. Restart and **Next video** sit in the bottom corners, away from the seek buttons. If a text box on the page has focus (search, a comment), the keys would type there, so the deck holds them back and asks you to click the page first.
 - **Browser:** back and forward, find and step through the matches, zoom, the address field, reload, and new, reopened and closed tabs. Back, forward, zoom and the match buttons keep the deck open, so you can tap them several times. Chrome, Edge and Brave document the same keys, but the pad was written against Safari and Firefox.
@@ -45,7 +45,7 @@ Shortcuts that use the trigger key (Ctrl-C, Ctrl-click, Option-E, …) keep work
 
 From a checkout on your Mac, run `scripts/install.sh` to build, sign, install to `~/Applications`, and launch TouchDeck. To uninstall later, run `scripts/uninstall.sh` (add `--keep-panels` to keep your pads).
 
-On first launch, grant **Accessibility** in the setup window. That's the only permission. Safari asks once whether TouchDeck may control it, so `safari` buttons (T3 Box) can reuse open tabs.
+On first launch, grant **Accessibility** in the setup window. That's the only permission. If you add `safari` buttons, Safari asks once whether TouchDeck may control it, so they can reuse open tabs.
 
 TouchDeck opens at login (toggle it in the menu bar), and its menu has settings and device pickers.
 
@@ -67,9 +67,9 @@ Menu bar → **Edit Dev Pad…** opens a text file. One button per line:
 
 ```
 # label  | icon          | action
-T3 Box   | server.rack   | safari http://100.70.46.2:3773/
 Terminal | @app          | app Terminal
-SSH Box  | terminal.fill | shell open -na Ghostty --args -e ssh lostcase
+Docs     | book          | safari https://developer.apple.com/documentation/
+Backup   | externaldrive | shell tmutil startbackup
 Next tab | arrow.right   | stay keys ctrl+tab
 ```
 
