@@ -97,7 +97,7 @@ final class DeckController {
         state.tabs = screens.map(\.name)
         state.selectedTab = screenIndex
         refreshDeviceInfo()
-        baseHint = latched ? "Tap ⌃ or Esc to close" : nil
+        baseHint = latched ? EventTap.triggerKey.closeHint : nil
         state.hint = baseHint
         applied = [:]
         overlay.deckView.state = state
@@ -126,7 +126,7 @@ final class DeckController {
         if let v = applied[micIndex], let device = mic.target.device {
             Log.audio.notice("mic slider set \(device.name, privacy: .public) to \(Int((v * 100).rounded()))%")
         }
-        tracker.reset()   // fingers still down when Control is released type nothing
+        tracker.reset()   // fingers still down when the trigger is released type nothing
         CGAssociateMouseAndMouseCursorPosition(1)
         overlay.dismiss()
     }

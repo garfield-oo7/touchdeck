@@ -1,4 +1,5 @@
-/// Modifier keys held for a synthesized keystroke (⌘K, ⇧⇥, …).
+/// Modifier keys, either held for a synthesized keystroke (⌘K, ⇧⇥, …) or seen held on the
+/// keyboard. Pads never produce `fn`; it exists for reading the keyboard.
 public struct KeyModifiers: OptionSet, Equatable {
     public let rawValue: UInt8
     public init(rawValue: UInt8) { self.rawValue = rawValue }
@@ -6,6 +7,7 @@ public struct KeyModifiers: OptionSet, Equatable {
     public static let shift = KeyModifiers(rawValue: 2)
     public static let option = KeyModifiers(rawValue: 4)
     public static let control = KeyModifiers(rawValue: 8)
+    public static let fn = KeyModifiers(rawValue: 16)
 }
 
 /// A keystroke to synthesize. Core stays free of CoreGraphics, so this is just the

@@ -170,20 +170,20 @@ final class ConfigPanelTests: XCTestCase {
 final class DismissTests: XCTestCase {
     func testDismissClosesTappedDeck() {
         var g = TypingGuard(tapToToggle: true)
-        _ = g.handle(.flags(control: true, others: false), at: 1)
-        _ = g.handle(.flags(control: false, others: false), at: 1.1)
+        _ = g.handle(.flags(trigger: true, others: false), at: 1)
+        _ = g.handle(.flags(trigger: false, others: false), at: 1.1)
         XCTAssertEqual(g.handle(.dismiss, at: 2).effect, .hide)
         XCTAssertEqual(g.state, .idle)
     }
 
     func testDismissWhileHoldingWaitsForRelease() {
         var g = TypingGuard()
-        _ = g.handle(.flags(control: true, others: false), at: 1)
+        _ = g.handle(.flags(trigger: true, others: false), at: 1)
         _ = g.handle(.timer(blocked: false), at: 1.2)
         XCTAssertEqual(g.handle(.dismiss, at: 2).effect, .hide)
         XCTAssertEqual(g.state, .suppressed)
         XCTAssertEqual(g.handle(.timer(blocked: false), at: 3).effect, .none, "doesn't reopen while Control is held")
-        XCTAssertEqual(g.handle(.flags(control: false, others: false), at: 4).effect, .none)
+        XCTAssertEqual(g.handle(.flags(trigger: false, others: false), at: 4).effect, .none)
         XCTAssertEqual(g.state, .idle)
     }
 

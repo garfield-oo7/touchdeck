@@ -2,6 +2,8 @@
 
 You can add or change buttons by editing text files in the person's Mac account. Start with what they asked for. For “add Reply and Archive in Mail,” you already know the app and the buttons. For “set up my deck,” ask which app or site they use and what they do there repeatedly.
 
+Every change in this guide applies to this person's Mac account only. Do not edit a TouchDeck checkout or the installed app bundle to customize the deck for one person.
+
 ## Find the right pad
 
 1. Check the installed deck before editing. Substitute the app name, bundle ID, or full page URL for `Mail`.
@@ -54,4 +56,22 @@ For a site, also check a URL outside the intended prefix. A URL alone previews S
 
 After the preview exits, check that the menu bar app is running with `pgrep -x TouchDeck`. If it stopped, run `open "$HOME/Applications/TouchDeck.app"`.
 
-Tell the person which file changed and which buttons to expect. Have them bring the app or page forward and tap Control. TouchDeck reads the change the next time the deck opens. For a global button, switch to the Dev tab.
+Tell the person which file changed and which buttons to expect. Have them bring the app or page forward and tap Control (or the trigger key they chose). TouchDeck reads the change the next time the deck opens. For a global button, switch to the Dev tab.
+
+## Change the key that opens the deck
+
+The trigger key is a personal setting of the installed app. It is not part of a pad, and Control stays the default for everyone else. Ask the person to choose a key in the menu bar under **Trigger Key**: Control, Option, Right Option, Right Command, or Fn (Globe). Do not change the default in the source or commit a change for one person.
+
+If the person asks you to set the key, write the setting for their account, then restart TouchDeck. TouchDeck reads the setting when it starts.
+
+```sh
+defaults write com.garfield.touchdeck triggerKey -string rightOption
+osascript -e 'quit app id "com.garfield.touchdeck"'
+for _ in {1..20}; do pgrep -xq TouchDeck || break; sleep 0.1; done
+pkill -x TouchDeck 2>/dev/null
+open "$HOME/Applications/TouchDeck.app"
+```
+
+The value is `control`, `option`, `rightOption`, `rightCommand`, or `fn`. Any other value means Control. For `fn`, the person must first set **System Settings → Keyboard → Press 🌐 key to** to **Do Nothing**. To open the deck only while the key is held, turn off **Tap … to Toggle Deck** in the menu, or run `defaults write com.garfield.touchdeck tapControlToToggle -bool false` before the restart. Without `-bool`, TouchDeck ignores the value.
+
+Have the person hold the new key and confirm that the deck opens. The menu alone does not prove the change, because it shows the saved value even when the restart failed. If the menu has no **Trigger Key** item, the installed app predates this setting. Update TouchDeck first.

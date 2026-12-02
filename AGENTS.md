@@ -1,6 +1,6 @@
 # TouchDeck for coding agents
 
-TouchDeck turns a MacBook trackpad into a deck of buttons. The person taps Control, a panel appears, and each finger on the trackpad lands on a button.
+TouchDeck turns a MacBook trackpad into a deck of buttons. The person taps Control (or the trigger key they chose), a panel appears, and each finger on the trackpad lands on a button.
 It shows a pad of buttons for the app in front, or for the site in front in a browser. Pads are plain text files, so you can set it up for someone by writing them.
 
 ## Install TouchDeck for someone
@@ -29,13 +29,15 @@ codesign --verify --strict "$app"
 pgrep -x -u "$(id -u)" TouchDeck
 ```
 
-The preview should list the Controls and Dev tabs. If the process is missing, run `open "$app"` and check again. On first launch, ask the person to enable **TouchDeck** in **System Settings → Privacy & Security → Accessibility**. In **TouchDeck Setup**, have them touch the trackpad, click **Done**, then hold Control to confirm the deck appears. If the Accessibility toggle is on but Setup still waits, use **Relaunch TouchDeck** in that window. Until the person confirms the gesture, report which checks passed and that the gesture check is pending.
+The preview should list the Controls and Dev tabs. If the process is missing, run `open "$app"` and check again. On first launch, ask the person to enable **TouchDeck** in **System Settings → Privacy & Security → Accessibility**. In **TouchDeck Setup**, have them touch the trackpad, click **Done**, then hold Control, or the trigger key they chose, to confirm the deck appears. If the Accessibility toggle is on but Setup still waits, use **Relaunch TouchDeck** in that window. Until the person confirms the gesture, report which checks passed and that the gesture check is pending.
 
 ## Customize an installed deck
 
 Follow the [pad customization guide](docs/customize-with-agent.md) when the person asks to set up or change buttons. It covers how to choose the file, preserve existing buttons, translate a request into actions, and verify the result. The installer also puts this guide at `~/Applications/TouchDeck.app/Contents/Resources/customize-with-agent.md`.
 
-The default Dev pad includes the owner's T3 launchers. When setting up a new user's Dev pad, replace those launchers with the apps and destinations they use. The T3 and YouTube pads appear only in matching contexts. See the [pad format and defaults](README.md#customize).
+The default Dev pad includes the owner's T3 launchers. When setting up a new user's Dev pad, replace those launchers in their `DevPad.txt` with the apps and destinations they use. The T3 and YouTube pads appear only in matching contexts. See the [pad format and defaults](README.md#customize).
+
+Customizing a deck changes only that person's Mac account. Pads are files in `~/Library/Application Support/TouchDeck/`. The trigger key and the other menu settings are that account's preferences for the installed app. Do not edit this checkout, the shipped defaults in `Sources/`, or the app bundle to customize the deck for one person, and do not commit such a change. To change the key that opens the deck, follow [Change the key that opens the deck](docs/customize-with-agent.md#change-the-key-that-opens-the-deck).
 
 ## Changing the code
 

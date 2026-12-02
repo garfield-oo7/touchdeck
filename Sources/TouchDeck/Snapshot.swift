@@ -74,7 +74,7 @@ enum Snapshot {
             ],
             highlightedCells: tracker.highlightedCells,
             touches: tracker.fingers.values.map(\.position),
-            hint: "Tap ⌃ or Esc to close",
+            hint: TriggerKey.control.closeHint,
             tabs: screens.map(\.name),
             selectedTab: selected,
             cellDetails: [0: "External", 1: "External Headphones"])
