@@ -35,7 +35,7 @@ The preview should list the Controls and Dev tabs. If the process is missing, ru
 
 Follow the [pad customization guide](docs/customize-with-agent.md) when the person asks to set up or change buttons. It covers how to choose the file, preserve existing buttons, translate a request into actions, and verify the result. The installer also puts this guide at `~/Applications/TouchDeck.app/Contents/Resources/customize-with-agent.md`.
 
-The default Dev pad includes the owner's T3 launchers. When setting up a new user's Dev pad, replace those launchers in their `DevPad.txt` with the apps and destinations they use. The T3 and YouTube pads appear only in matching contexts. See the [pad format and defaults](README.md#customize).
+The default Dev pad is a general launcher (Finder, Terminal, Settings, Notes, Screenshot, Lock). When setting up someone's Dev pad, put the apps and destinations they use in their `DevPad.txt`. The T3 and YouTube pads appear only in matching contexts. See the [pad format and defaults](README.md#customize).
 
 Customizing a deck changes only that person's Mac account. Pads are files in `~/Library/Application Support/TouchDeck/`. The trigger key and the other menu settings are that account's preferences for the installed app. Do not edit this checkout, the shipped defaults in `Sources/`, or the app bundle to customize the deck for one person, and do not commit such a change. To change the key that opens the deck, follow [Change the key that opens the deck](docs/customize-with-agent.md#change-the-key-that-opens-the-deck).
 

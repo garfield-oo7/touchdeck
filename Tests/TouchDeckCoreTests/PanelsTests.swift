@@ -8,8 +8,8 @@ final class ConfigPanelTests: XCTestCase {
             T3 Mac | laptopcomputer | safari http://localhost:3773/
 
             Cursor | - | app Cursor
-            Box    |   | url http://100.70.46.2:3773/
-            Up     | arrow.up | shell open -na Ghostty --args -e ssh lostcase
+            Box    |   | url https://example.com/
+            Up     | arrow.up | shell open -na Ghostty --args -e ssh devbox
             Fifth  | - | app Safari
             """)
         XCTAssertEqual(errors, [])
@@ -20,7 +20,7 @@ final class ConfigPanelTests: XCTestCase {
         XCTAssertEqual(p.cells[0].icon, "laptopcomputer")
         XCTAssertNil(p.cells[1].icon, "- means no icon")
         XCTAssertNil(p.cells[2].icon, "empty means no icon")
-        XCTAssertEqual(p.cells[3].action, .shell("open -na Ghostty --args -e ssh lostcase"))
+        XCTAssertEqual(p.cells[3].action, .shell("open -na Ghostty --args -e ssh devbox"))
         XCTAssertEqual(p.cells[4].row, 1)
     }
 
@@ -79,12 +79,11 @@ final class ConfigPanelTests: XCTestCase {
     func testDefaultDevPadParsesCleanly() {
         let (p, errors) = ConfigPanel.parse(name: DevPad.name, text: DevPad.defaultText)
         XCTAssertEqual(errors, [])
-        XCTAssertEqual(p.cells.map(\.label), ["T3", "T3 Box", "Terminal"])
+        XCTAssertEqual(p.cells.map(\.label), ["Finder", "Terminal", "Settings", "Notes", "Screenshot", "Lock"])
         XCTAssertEqual(p.rows, 2)
-        XCTAssertEqual(p.cells[0].action, .app("T3 Code (Beta)"))
+        XCTAssertEqual(p.cells[0].action, .app("Finder"))
         XCTAssertEqual(p.cells[0].icon, ConfigPanel.appIcon)
-        XCTAssertEqual(p.cells[1].action, .safari("http://100.70.46.2:3773/"))
-        XCTAssertEqual(p.cells[2].action, .app("Terminal"))
+        XCTAssertEqual(p.cells[2].action, .app("System Settings"))
     }
 
     func testStayKeepsTheDeckOpen() {
