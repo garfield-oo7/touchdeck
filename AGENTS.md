@@ -5,7 +5,7 @@ It shows a pad of buttons for the app in front, or for the site in front in a br
 
 ## Install TouchDeck for someone
 
-Run these steps for the person in their logged-in Mac account. TouchDeck needs macOS 14 or later (`sw_vers -productVersion`) and a trackpad. T3 Code and Murmur are optional.
+Run these steps for the person in their logged-in Mac account. TouchDeck needs macOS 14 or later (`sw_vers -productVersion`) and a trackpad. T3 Code is optional.
 
 1. Look for `~/Applications/TouchDeck.app`. If the app is already installed, run `open "$HOME/Applications/TouchDeck.app"` and verify it below. For an explicit update or reinstall, continue with the build.
 2. Check `swift --version` for Swift 5.9 or later. If Apple's Command Line Tools are missing, run `xcode-select --install` and ask the person to approve the macOS installer. Resume after `swift --version` works. If the selected tools are too old, update them before building.
