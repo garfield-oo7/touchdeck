@@ -6,10 +6,9 @@
 #   scripts/install.sh --no-open    # don't launch afterwards
 #
 # The app is installed at a fixed path and signed with a stable local identity so macOS
-# keeps its Accessibility grant across rebuilds. It uses
-# "TouchDeck Dev" (scripts/make-dev-cert.sh), else an existing "Murmur Dev", else
-# TOUCHDECK_SIGN_IDENTITY if set. Without one it signs ad-hoc, and the permission has
-# to be granted again after every build.
+# keeps its Accessibility grant across rebuilds. It uses TOUCHDECK_SIGN_IDENTITY if set,
+# else "TouchDeck Dev" (scripts/make-dev-cert.sh). Without one it signs ad-hoc, and the
+# permission has to be granted again after every build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -50,9 +49,7 @@ plutil -lint -s "$app/Contents/Info.plist"
 
 identity="${TOUCHDECK_SIGN_IDENTITY:-}"
 if [[ -z "$identity" ]]; then
-  for candidate in "TouchDeck Dev" "Murmur Dev"; do
-    if has_identity "$candidate"; then identity="$candidate"; break; fi
-  done
+  if has_identity "TouchDeck Dev"; then identity="TouchDeck Dev"; fi
 fi
 if [[ -z "$identity" && -t 0 ]]; then
   read -q "reply?No local signing identity. Create \"TouchDeck Dev\" now (keeps permissions across rebuilds)? [y/N] " || true

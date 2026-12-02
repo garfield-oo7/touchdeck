@@ -11,8 +11,6 @@ struct DeckState {
         var detail: String? = nil
         /// The icon zone is a button (tap to mute or unmute).
         var isButton = false
-        /// In use right now (Murmur is recording from this mic): tint the icon.
-        var live = false
     }
     var sliders: [Slider] = []
     var highlightedCells: Set<Int> = []
@@ -214,8 +212,7 @@ final class DeckView: NSView {
         if let icon = slider?.icon,
            let image = NSImage(systemSymbolName: icon, accessibilityDescription: slider?.name)?
             .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold)) {
-            let color: NSColor = slider?.live == true ? .systemRed
-                : .white.withAlphaComponent(slider?.value == nil ? 0.35 : 0.9)
+            let color: NSColor = .white.withAlphaComponent(slider?.value == nil ? 0.35 : 0.9)
             let tinted = image.tinted(color)
             let s = tinted.size
             tinted.draw(in: NSRect(x: iconCenter.x - s.width / 2, y: iconCenter.y - s.height / 2, width: s.width, height: s.height))

@@ -70,7 +70,7 @@ enum Snapshot {
             sliders: [
                 .init(name: "Brightness", icon: "sun.max.fill", value: 0.45),
                 .init(name: "Volume", icon: "speaker.slash.fill", value: 0.25, detail: "EarPods", isButton: true),
-                .init(name: "Mic", icon: "mic.fill", value: 0.52, detail: "EarPods", isButton: true, live: true),
+                .init(name: "Mic", icon: "mic.fill", value: 0.52, detail: "EarPods", isButton: true),
             ],
             highlightedCells: tracker.highlightedCells,
             touches: tracker.fingers.values.map(\.position),

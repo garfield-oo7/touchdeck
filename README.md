@@ -2,6 +2,11 @@
 
 Turn your MacBook trackpad into a control deck. Tap or hold **Control**, or another key you choose, and a glass panel appears. Your fingers on the trackpad map straight onto it.
 
+<p align="center">
+  <a href="docs/touchdeck.mp4"><img src="docs/touchdeck-preview.gif" width="320" alt="TouchDeck turning a MacBook trackpad into a deck of buttons"></a><br>
+  <a href="docs/touchdeck.mp4">Watch the 50-second tour (with sound)</a>
+</p>
+
 ## Install with a coding agent
 
 Give this prompt to a coding agent that can run commands on your Mac and read this repository.
@@ -47,9 +52,9 @@ From a checkout on your Mac, run `scripts/install.sh` to build, sign, install to
 
 On first launch, grant **Accessibility** in the setup window. That's the only permission. If you add `safari` buttons, Safari asks once whether TouchDeck may control it, so they can reuse open tabs.
 
-TouchDeck opens at login (toggle it in the menu bar), and its menu has settings and device pickers.
+TouchDeck opens at login (toggle it in the menu bar), and its menu has settings and device pickers. TouchDeck never changes a mic level unless you drag the Mic slider or choose **Microphone → Reset Mic to 52%** in the menu bar.
 
-The install script signs with a local certificate ("TouchDeck Dev", or your existing "Murmur Dev"), so permissions survive rebuilds. Without one, you have to grant Accessibility again after each install.
+The install script signs with a local certificate ("TouchDeck Dev", or the identity in `TOUCHDECK_SIGN_IDENTITY`), so permissions survive rebuilds. Without one, you have to grant Accessibility again after each install.
 
 ## Customize
 
@@ -114,10 +119,6 @@ Only threads you started and haven't settled show. Subagent, archived and snooze
 
 TouchDeck reads the threads from T3 Code's local server, whose address is in `~/.t3/userdata/server-runtime.json`. It reads them when the deck opens and when T3 Code comes to the front. The server wants a token, so TouchDeck mints a read-only one with the `t3` command (`~/.t3/bin/t3 auth session issue --scope orchestration:read`). The token stays in memory and is never written to disk. If the threads can't be read, the deck says "T3 threads unavailable" and keeps the tiles it had.
 
-## Murmur
-
-If [Murmur](https://github.com/garfield-oo7/murmur) is running, the mic slider controls the mic Murmur records from, which isn't always the system input. The icon turns red while Murmur listens. TouchDeck never changes a mic level unless you drag the slider or choose **Microphone → Reset Slider Mic to 52%** in the menu bar.
-
 ## Development
 
 ```sh
@@ -129,7 +130,7 @@ swift run TouchDeck --t3-threads                     # the thread tiles a fresh 
 /usr/bin/log stream --info --predicate 'subsystem == "com.garfield.touchdeck"'   # live logs
 ```
 
-`Sources/TouchDeckCore` holds the pure, tested logic: layout, gestures, typing guard, the pad format, which screens show for which app, which T3 threads get a tile, and Murmur matching. `Sources/TouchDeck` is the app. `Sources/CTouch` binds the private MultitouchSupport and DisplayServices frameworks, and `probes/` holds the original feasibility checks.
+`Sources/TouchDeckCore` holds the pure, tested logic: layout, gestures, typing guard, the pad format, which screens show for which app, and which T3 threads get a tile. `Sources/TouchDeck` is the app. `Sources/CTouch` binds the private MultitouchSupport and DisplayServices frameworks, and `probes/` holds the original feasibility checks.
 
 ## Known limits
 

@@ -7,7 +7,7 @@ final class DeckController {
     let store = PanelStore()
     /// Asks the event tap to close the deck (after a launcher action).
     var onRequestClose: () -> Void = {}
-    let mic: MicControl
+    private let mic = MicControl()
     private let t3: T3Link
     private let output = OutputVolumeControl()
     let controls: [Control]
@@ -40,8 +40,7 @@ final class DeckController {
     /// Closing after a launcher action; cancelled if the action fails, so its note shows.
     private var pendingClose: DispatchWorkItem?
 
-    init(murmur: MurmurLink, t3: T3Link) {
-        mic = MicControl(murmur: murmur)
+    init(t3: T3Link) {
         self.t3 = t3
         controls = [BrightnessControl(), output, mic]
         UserDefaults.standard.removeObject(forKey: "selectedPanel")       // older settings
@@ -57,22 +56,6 @@ final class DeckController {
         pendingClose?.cancel()
         pendingClose = nil
         show(note: message)
-    }
-
-    /// Murmur's mic or state changed: retarget the mic slider and redraw.
-    func murmurChanged() {
-        let before = mic.target.device
-        mic.refresh()
-        guard isShowing else { return }
-        if mic.target.device != before {
-            // A level dragged for the old device must not land on the new one.
-            pending[micIndex] = nil
-            applied[micIndex] = nil
-        }
-        state.sliders[micIndex] = sliderState(mic)
-        syncTrackerSliders()
-        refreshDeviceInfo()
-        overlay.deckView.state = state
     }
 
     func show(latched: Bool) {
@@ -94,7 +77,6 @@ final class DeckController {
         // Hold-to-repeat on ⌫ follows System Settings → Keyboard → Key repeat.
         tracker.repeatDelay = NSEvent.keyRepeatDelay
         tracker.repeatInterval = max(0.02, NSEvent.keyRepeatInterval)
-        mic.refresh()
         state = DeckState(sliders: controls.map(sliderState))
         syncTrackerSliders()
         state.tabs = screens.map(\.name)
@@ -126,7 +108,7 @@ final class DeckController {
         flushTimer?.invalidate()
         flushTimer = nil
         flush()
-        if let v = applied[micIndex], let device = mic.target.device {
+        if let v = applied[micIndex], let device = AudioDevice.current(input: true) {
             Log.audio.notice("mic slider set \(device.name, privacy: .public) to \(Int((v * 100).rounded()))%")
         }
         tracker.reset()   // fingers still down when the trigger is released type nothing
@@ -301,7 +283,7 @@ final class DeckController {
     }
 
     private func sliderState(_ c: Control) -> DeckState.Slider {
-        .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, isButton: c.canMute, live: c.isLive)
+        .init(name: c.name, icon: c.icon, value: c.get(), detail: c.detail, isButton: c.canMute)
     }
 
     /// The device in use, under the Switch mic / Switch speakers buttons.
@@ -328,7 +310,6 @@ final class DeckController {
             guard let self else { return }
             self.state.flashedButtons.remove(index)
             if self.isShowing {
-                self.mic.refresh()
                 self.state.sliders = self.controls.map(self.sliderState)
                 self.syncTrackerSliders()
                 self.refreshDeviceInfo()
@@ -352,7 +333,6 @@ final class DeckController {
 
     /// Menu: sets the mic's input volume to the default sensitivity (an explicit user action).
     func resetMicSensitivity() {
-        mic.refresh()
         mic.set(defaultMicSensitivity)
         guard isShowing else { return }
         pending[micIndex] = nil

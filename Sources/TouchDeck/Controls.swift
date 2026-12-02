@@ -36,8 +36,6 @@ struct AudioDevice: Equatable {
     /// CoreAudio transport code ('usb ', 'bltn', 'ccwd' for an iPhone mic, ...).
     let transport: UInt32
 
-    var info: AudioDeviceInfo { AudioDeviceInfo(id: id, uid: uid, name: name) }
-
     /// Devices with streams in that direction. By default only the ones switching steps
     /// through (no virtual, aggregate or iPhone mics); `includeSkipped` lists them all.
     static func all(input: Bool, includeSkipped: Bool = false) -> [AudioDevice] {
@@ -97,7 +95,7 @@ final class OutputVolumeControl: Control {
 
     /// Mutes or unmutes the default output; returns a note if it can't.
     func toggleMute() -> String? {
-        flipMute(of: AudioDevice.current(input: false)?.info, input: false)
+        flipMute(of: AudioDevice.current(input: false), input: false)
     }
 
     func get() -> Double? {
@@ -116,61 +114,42 @@ final class OutputVolumeControl: Control {
     }
 }
 
-/// Input volume (sensitivity) of the mic Murmur records from, or of the system default
-/// input when Murmur isn't running. Tapping the icon mutes or unmutes that mic.
+/// Input volume (sensitivity) of the system default input. Tapping the icon mutes or
+/// unmutes it.
 final class MicControl: Control {
     let name = "Mic"
     var icon: String { isMuted ? "mic.slash.fill" : "mic.fill" }
-    private let murmur: MurmurLink
-    /// Resolved once per change (deck shown, Murmur update, device switch) rather than on
-    /// every slider write.
-    private(set) var target = MicTarget(device: nil, source: .systemDefault)
 
-    init(murmur: MurmurLink) {
-        self.murmur = murmur
-        refresh()
-    }
+    var isMuted: Bool { AudioDevice.current(input: true).flatMap { AudioDevice.isMuted($0.id, input: true) } ?? false }
 
-    func refresh() {
-        target = MicTarget.resolve(murmur: murmur.status,
-                                   inputs: AudioDevice.all(input: true, includeSkipped: true).map(\.info),
-                                   systemDefault: AudioDevice.current(input: true)?.info)
+    var canMute: Bool { true }
+
+    /// Mutes or unmutes the default input; returns a note if it can't.
+    func toggleMute() -> String? {
+        flipMute(of: AudioDevice.current(input: true), input: true)
     }
 
     func get() -> Double? {
-        target.device.flatMap { AudioDevice.volume(of: $0.id, input: true) }
+        AudioDevice.current(input: true).flatMap { AudioDevice.volume(of: $0.id, input: true) }
     }
 
     func set(_ value: Double) {
-        guard let d = target.device else { return }
+        guard let d = AudioDevice.current(input: true) else { return }
         if !AudioDevice.setVolume(value, of: d.id, input: true) {
             Log.audio.error("could not set input volume of \(d.name, privacy: .public)")
         }
     }
 
-    var detail: String? { target.device.map { shortDeviceName($0.name) } }
-
-    var isLive: Bool { target.source == .murmur && murmur.status?.isListening == true }
-
-    var isMuted: Bool { target.device.flatMap { AudioDevice.isMuted($0.id, input: true) } ?? false }
-
-    var canMute: Bool { true }
-
-    /// Mutes or unmutes the slider's mic; returns a note if it can't.
-    func toggleMute() -> String? {
-        flipMute(of: target.device, input: true)
-    }
+    var detail: String? { AudioDevice.current(input: true).map { shortDeviceName($0.name) } }
 
     func cycle() -> String? {
-        let next = switchToNext(input: true)
-        let note = target.noteAfterSwitchingSystemInput(murmur: murmur.status, to: next?.info)
-        refresh()
-        return note
+        switchToNext(input: true)
+        return nil
     }
 }
 
 /// Flips the device's mute; returns a note for the deck if there's no device or it has no mute.
-private func flipMute(of device: AudioDeviceInfo?, input: Bool) -> String? {
+private func flipMute(of device: AudioDevice?, input: Bool) -> String? {
     guard let device else { return input ? "No mic" : "No speakers" }
     let muted = AudioDevice.isMuted(device.id, input: input) ?? false
     guard AudioDevice.setMuted(!muted, of: device.id, input: input) else {
@@ -180,13 +159,11 @@ private func flipMute(of device: AudioDeviceInfo?, input: Bool) -> String? {
     return nil
 }
 
-/// Makes the next real device the system default; returns it.
-@discardableResult
-private func switchToNext(input: Bool) -> AudioDevice? {
+/// Makes the next real device the system default.
+private func switchToNext(input: Bool) {
     let devices = AudioDevice.all(input: input)
-    guard let next = nextItem(after: AudioDevice.current(input: input), in: devices) else { return nil }
+    guard let next = nextItem(after: AudioDevice.current(input: input), in: devices) else { return }
     if !AudioDevice.makeDefault(next, input: input) {
         Log.audio.error("could not switch \(input ? "input" : "output", privacy: .public) to \(next.name, privacy: .public)")
     }
-    return next
 }
