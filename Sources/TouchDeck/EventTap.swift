@@ -6,14 +6,17 @@ import TouchDeckCore
 /// Active CGEventTap that feeds the typing guard and swallows pointer events while the
 /// deck is up.
 final class EventTap {
-    /// `latched` = opened with a Control tap and stays up until the next tap.
+    /// `latched` = opened with a trigger tap and stays up until the next tap.
     var onShow: (_ latched: Bool) -> Void = { _ in }
     var onHide: () -> Void = {}
 
     private(set) var guardMachine = TypingGuard(holdDelay: 0.2, tapToToggle: EventTap.tapToToggle)
+    private var trigger = EventTap.triggerKey
+    private var keys = ModifierKeys()
 
+    /// The key name predates the trigger key setting; kept so saved choices still apply.
     static let tapToToggleKey = "tapControlToToggle"
-    /// Setting: a quick Control tap opens the deck and leaves it open (default on).
+    /// Setting: a quick trigger tap opens the deck and leaves it open (default on).
     static var tapToToggle: Bool {
         get { UserDefaults.standard.object(forKey: tapToToggleKey) as? Bool ?? true }
         set {
@@ -26,18 +29,39 @@ final class EventTap {
         apply(guardMachine.handle(.dismiss, at: now()))
     }
 
-    /// Closes the deck and forgets any half-finished Control press (sleep, wake, screen
+    /// Closes the deck and forgets any half-finished trigger press (sleep, wake, screen
     /// lock), then picks up the keys actually held now.
     func reset() {
         dismiss()
-        let (control, others) = Self.modifiers(CGEventSource.flagsState(.combinedSessionState))
-        apply(guardMachine.handle(.resync(trigger: control, others: others), at: now()))
+        resync()
     }
 
     func setTapToToggle(_ on: Bool) {
         Self.tapToToggle = on
         guardMachine.tapToToggle = on
     }
+
+    static let triggerKeyKey = "triggerKey"
+    /// Setting: the key that opens the deck (default Control).
+    static var triggerKey: TriggerKey {
+        TriggerKey(stored: UserDefaults.standard.string(forKey: triggerKeyKey))
+    }
+
+    func setTriggerKey(_ key: TriggerKey) {
+        UserDefaults.standard.set(key.rawValue, forKey: Self.triggerKeyKey)
+        trigger = key
+        reset()
+    }
+
+    /// Feeds the guard the modifier keys held right now, for when events may have been missed.
+    private func resync() {
+        let sided = [kVK_Option, kVK_RightOption, kVK_Command, kVK_RightCommand].map { CGKeyCode($0) }
+        let held = sided.filter { CGEventSource.keyState(.combinedSessionState, key: $0) }
+        keys.resync(modifiers: KeyModifiers(CGEventSource.flagsState(.combinedSessionState)), heldKeyCodes: Set(held))
+        let r = keys.read(trigger)
+        apply(guardMachine.handle(.resync(trigger: r.trigger, others: r.others), at: now()))
+    }
+
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
 
@@ -81,9 +105,8 @@ final class EventTap {
 
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            // We may have missed a Control-up while disabled.
-            let (control, others) = Self.modifiers(CGEventSource.flagsState(.combinedSessionState))
-            apply(guardMachine.handle(.resync(trigger: control, others: others), at: now()))
+            // We may have missed the trigger going up while disabled.
+            resync()
             Log.tap.notice("event tap re-enabled (\(type == .tapDisabledByTimeout ? "timeout" : "user input", privacy: .public))")
             return pass
         }
@@ -93,13 +116,16 @@ final class EventTap {
         let input: TypingGuard.Input
         switch type {
         case .flagsChanged:
-            let (control, others) = Self.modifiers(event.flags)
-            input = .flags(trigger: control, others: others)
-            // A Control tap must not open the deck in a password field.
+            let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+            keys.flagsChanged(keyCode: keyCode, modifiers: KeyModifiers(event.flags))
+            let r = keys.read(trigger)
+            input = .flags(trigger: r.trigger, others: r.others)
+            // A trigger tap must not open the deck in a password field.
             guardMachine.secureInput = IsSecureEventInputEnabled()
         case .keyDown:
             let isEscape = event.getIntegerValueField(.keyboardEventKeycode) == Int64(KeyNames.codes["esc"]!)
-            input = isEscape && !Self.modifiers(event.flags).others ? .escape : .keyDown
+            // The tracker, not this event's flags: those can't tell left Option from right.
+            input = isEscape && !keys.read(trigger).others ? .escape : .keyDown
         case .mouseMoved:
             input = .mouseMove
         default:
@@ -143,9 +169,15 @@ final class EventTap {
     }
 
     private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+}
 
-    static func modifiers(_ flags: CGEventFlags) -> (control: Bool, others: Bool) {
-        let others: CGEventFlags = [.maskShift, .maskAlternate, .maskCommand, .maskSecondaryFn]
-        return (flags.contains(.maskControl), !flags.intersection(others).isEmpty)
+private extension KeyModifiers {
+    init(_ flags: CGEventFlags) {
+        self = []
+        if flags.contains(.maskControl) { insert(.control) }
+        if flags.contains(.maskShift) { insert(.shift) }
+        if flags.contains(.maskAlternate) { insert(.option) }
+        if flags.contains(.maskCommand) { insert(.command) }
+        if flags.contains(.maskSecondaryFn) { insert(.fn) }
     }
 }
