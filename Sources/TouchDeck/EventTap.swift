@@ -3,8 +3,8 @@ import CoreGraphics
 import Foundation
 import TouchDeckCore
 
-/// Active CGEventTap that feeds the typing guard and swallows pointer events while the
-/// deck is up.
+/// Active CGEventTap that feeds the typing guard and, while the deck is up, swallows the
+/// pointer events of a trackpad in use.
 final class EventTap {
     /// `latched` = opened with a trigger tap and stays up until the next tap.
     var onShow: (_ latched: Bool) -> Void = { _ in }
@@ -114,8 +114,10 @@ final class EventTap {
         if event.getIntegerValueField(.eventSourceUserData) == KeySender.syntheticTag { return pass }
 
         let input: TypingGuard.Input
+        var isPointer = true
         switch type {
         case .flagsChanged:
+            isPointer = false
             let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
             keys.flagsChanged(keyCode: keyCode, modifiers: KeyModifiers(event.flags))
             let r = keys.read(trigger)
@@ -123,6 +125,7 @@ final class EventTap {
             // A trigger tap must not open the deck in a password field.
             guardMachine.secureInput = IsSecureEventInputEnabled()
         case .keyDown:
+            isPointer = false
             let isEscape = event.getIntegerValueField(.keyboardEventKeycode) == Int64(KeyNames.codes["esc"]!)
             // The tracker, not this event's flags: those can't tell left Option from right.
             input = isEscape && !keys.read(trigger).others ? .escape : .keyDown
@@ -144,7 +147,11 @@ final class EventTap {
             Log.tap.info("guard \(String(describing: before), privacy: .public) → \(String(describing: self.guardMachine.state), privacy: .public) on \(String(describing: input), privacy: .public)")
         }
         apply(out)
-        return out.swallow ? nil : pass
+        // An external mouse keeps working under the deck; only the trackpad is the deck.
+        let swallow = out.swallow && (!isPointer || Multitouch.shared.contact.takesPointerEvent(
+            momentumScroll: type == .scrollWheel && event.getIntegerValueField(.scrollWheelEventMomentumPhase) != 0,
+            at: now()))
+        return swallow ? nil : pass
     }
 
     private func apply(_ out: TypingGuard.Output) {

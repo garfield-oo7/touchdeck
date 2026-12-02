@@ -23,6 +23,9 @@ final class DeckController {
     private lazy var tracker = TouchTracker(layout: screen.layout, panel: screen.panel, buttons: buttonSliders())
     private var state = DeckState()
     private(set) var isShowing = false
+    /// The cursor is disconnected from the pointing devices, so trackpad touches on the
+    /// deck don't move it.
+    private var cursorFrozen = false
 
     /// Slider values waiting to be written; flushed at most 60 times a second, since
     /// frames arrive at ~120 Hz and brightness writes aren't free.
@@ -102,14 +105,14 @@ final class DeckController {
         applied = [:]
         overlay.deckView.state = state
         overlay.present()
-        // Freeze the cursor; the tap also swallows the pointer events themselves.
-        CGAssociateMouseAndMouseCursorPosition(0)
+        followTrackpad()
         Multitouch.shared.listening = true
         flushTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             guard let self else { return }
             // Frames can pause while a finger rests still, so key repeat also runs here.
             self.apply(self.tracker.tick(at: Self.now()))
             self.flush()
+            self.followTrackpad()   // the grace after a lift runs out between frames
         }
         showErrors()
     }
@@ -127,8 +130,18 @@ final class DeckController {
             Log.audio.notice("mic slider set \(device.name, privacy: .public) to \(Int((v * 100).rounded()))%")
         }
         tracker.reset()   // fingers still down when the trigger is released type nothing
+        cursorFrozen = false
         CGAssociateMouseAndMouseCursorPosition(1)
         overlay.dismiss()
+    }
+
+    /// Freezes the cursor while the trackpad is in use on the deck and lets an external
+    /// mouse move it otherwise. The event tap swallows the trackpad's pointer events too.
+    private func followTrackpad() {
+        let freeze = isShowing && Multitouch.shared.contact.isInUse(at: Self.now())
+        guard freeze != cursorFrozen else { return }
+        cursorFrozen = freeze
+        CGAssociateMouseAndMouseCursorPosition(freeze ? 0 : 1)
     }
 
     /// After sleep or a screen lock the old panel can stay off full-screen Spaces (it
@@ -143,6 +156,7 @@ final class DeckController {
 
     private func handle(_ frame: [TouchSample]) {
         guard isShowing else { return }
+        followTrackpad()
         apply(tracker.process(frame, at: Self.now()))
     }
 
