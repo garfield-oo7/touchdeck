@@ -6,8 +6,8 @@ final class TypingGuardTests: XCTestCase {
 
     @discardableResult
     func send(_ i: TypingGuard.Input, _ t: TimeInterval) -> TypingGuard.Output { g.handle(i, at: t) }
-    let ctrlDown = TypingGuard.Input.flags(control: true, others: false)
-    let allUp = TypingGuard.Input.flags(control: false, others: false)
+    let ctrlDown = TypingGuard.Input.flags(trigger: true, others: false)
+    let allUp = TypingGuard.Input.flags(trigger: false, others: false)
 
     func testHoldControlAloneShows() {
         XCTAssertEqual(send(ctrlDown, 1.0).effect, .scheduleTimer(at: 1.2))
@@ -56,7 +56,7 @@ final class TypingGuardTests: XCTestCase {
     }
 
     func testControlWithOtherModifiersIsIgnored() {
-        XCTAssertEqual(send(.flags(control: true, others: true), 1.0).effect, .none)
+        XCTAssertEqual(send(.flags(trigger: true, others: true), 1.0).effect, .none)
         XCTAssertEqual(g.state, .suppressed)
         // Releasing Shift but keeping Control does not arm.
         XCTAssertEqual(send(ctrlDown, 1.1).effect, .none)
@@ -65,21 +65,21 @@ final class TypingGuardTests: XCTestCase {
 
     func testOtherModifierPressedWhileArmedCancels() {
         send(ctrlDown, 1.0)
-        send(.flags(control: true, others: true), 1.1)
+        send(.flags(trigger: true, others: true), 1.1)
         XCTAssertEqual(send(.timer(blocked: false), 1.2).effect, .none)
     }
 
     func testOtherModifierPressedWhileActiveHides() {
         send(ctrlDown, 1.0)
         send(.timer(blocked: false), 1.2)
-        XCTAssertEqual(send(.flags(control: true, others: true), 1.5).effect, .hide)
+        XCTAssertEqual(send(.flags(trigger: true, others: true), 1.5).effect, .hide)
         XCTAssertEqual(g.state, .suppressed)
     }
 
     func testShiftHeldThenControlDoesNotArm() {
-        send(.flags(control: false, others: true), 1.0)
+        send(.flags(trigger: false, others: true), 1.0)
         XCTAssertEqual(g.state, .idle)
-        XCTAssertEqual(send(.flags(control: true, others: true), 1.1).effect, .none)
+        XCTAssertEqual(send(.flags(trigger: true, others: true), 1.1).effect, .none)
         XCTAssertEqual(g.state, .suppressed)
     }
 
@@ -127,7 +127,7 @@ final class TypingGuardTests: XCTestCase {
     func testResyncAfterMissedControlUpHides() {
         send(ctrlDown, 1.0)
         send(.timer(blocked: false), 1.2)
-        XCTAssertEqual(send(.resync(control: false, others: false), 5.0).effect, .hide)
+        XCTAssertEqual(send(.resync(trigger: false, others: false), 5.0).effect, .hide)
         XCTAssertEqual(g.state, .idle)
     }
 
@@ -186,11 +186,11 @@ final class TypingGuardTests: XCTestCase {
 
     func testCtrlWithShiftIsNotATap() {
         toggling()
-        send(.flags(control: true, others: true), 1.0)
+        send(.flags(trigger: true, others: true), 1.0)
         XCTAssertEqual(send(allUp, 1.1).effect, .none)
         send(ctrlDown, 2.0)
-        send(.flags(control: true, others: true), 2.05)
-        XCTAssertEqual(send(.flags(control: false, others: true), 2.1).effect, .none)
+        send(.flags(trigger: true, others: true), 2.05)
+        XCTAssertEqual(send(.flags(trigger: false, others: true), 2.1).effect, .none)
     }
 
     func testTapIsIgnoredWithSecureInput() {
@@ -209,7 +209,7 @@ final class TypingGuardTests: XCTestCase {
         XCTAssertFalse(out.swallow, "the key still reaches the app")
         XCTAssertEqual(out.effect, .none)
         XCTAssertEqual(g.state, .latched)
-        XCTAssertEqual(send(.flags(control: false, others: true), 2.1).effect, .none, "Command/Shift too")
+        XCTAssertEqual(send(.flags(trigger: false, others: true), 2.1).effect, .none, "Command/Shift too")
         XCTAssertEqual(send(allUp, 2.2).effect, .none)
         XCTAssertEqual(g.state, .latched)
         send(ctrlDown, 3.0)
@@ -260,7 +260,7 @@ final class TypingGuardTests: XCTestCase {
         toggling()
         send(ctrlDown, 1.0)
         send(allUp, 1.1)
-        XCTAssertEqual(send(.resync(control: false, others: false), 5.0).effect, .none)
+        XCTAssertEqual(send(.resync(trigger: false, others: false), 5.0).effect, .none)
         XCTAssertEqual(g.state, .latched)
     }
 

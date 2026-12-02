@@ -31,7 +31,7 @@ final class EventTap {
     func reset() {
         dismiss()
         let (control, others) = Self.modifiers(CGEventSource.flagsState(.combinedSessionState))
-        apply(guardMachine.handle(.resync(control: control, others: others), at: now()))
+        apply(guardMachine.handle(.resync(trigger: control, others: others), at: now()))
     }
 
     func setTapToToggle(_ on: Bool) {
@@ -83,7 +83,7 @@ final class EventTap {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             // We may have missed a Control-up while disabled.
             let (control, others) = Self.modifiers(CGEventSource.flagsState(.combinedSessionState))
-            apply(guardMachine.handle(.resync(control: control, others: others), at: now()))
+            apply(guardMachine.handle(.resync(trigger: control, others: others), at: now()))
             Log.tap.notice("event tap re-enabled (\(type == .tapDisabledByTimeout ? "timeout" : "user input", privacy: .public))")
             return pass
         }
@@ -94,7 +94,7 @@ final class EventTap {
         switch type {
         case .flagsChanged:
             let (control, others) = Self.modifiers(event.flags)
-            input = .flags(control: control, others: others)
+            input = .flags(trigger: control, others: others)
             // A Control tap must not open the deck in a password field.
             guardMachine.secureInput = IsSecureEventInputEnabled()
         case .keyDown:
