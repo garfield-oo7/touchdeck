@@ -68,9 +68,10 @@ If the person asks you to set the key, write the setting for their account, then
 defaults write com.garfield.touchdeck triggerKey -string rightOption
 osascript -e 'quit app id "com.garfield.touchdeck"'
 for _ in {1..20}; do pgrep -xq TouchDeck || break; sleep 0.1; done
+pkill -x TouchDeck 2>/dev/null
 open "$HOME/Applications/TouchDeck.app"
 ```
 
 The value is `control`, `option`, `rightOption`, `rightCommand`, or `fn`. Any other value means Control. For `fn`, the person must first set **System Settings → Keyboard → Press 🌐 key to** to **Do Nothing**. To open the deck only while the key is held, turn off **Tap … to Toggle Deck** in the menu, or run `defaults write com.garfield.touchdeck tapControlToToggle -bool false` before the restart. Without `-bool`, TouchDeck ignores the value.
 
-Have the person open the menu bar menu. Its first line names the key that opens the deck.
+Have the person hold the new key and confirm that the deck opens. The menu alone does not prove the change, because it shows the saved value even when the restart failed. If the menu has no **Trigger Key** item, the installed app predates this setting. Update TouchDeck first.
