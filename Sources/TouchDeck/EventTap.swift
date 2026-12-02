@@ -160,7 +160,7 @@ final class EventTap {
 
     private func timerFired() {
         // With secure input on (password fields) the tap can't see key presses, so the
-        // guard would be blind to Ctrl-shortcuts. Don't show the deck then.
+        // guard would be blind to trigger shortcuts. Don't show the deck then.
         let before = guardMachine.state
         apply(guardMachine.handle(.timer(blocked: IsSecureEventInputEnabled()), at: now()))
         if guardMachine.state != before {
