@@ -2,6 +2,11 @@
 
 Turn your MacBook trackpad into a control deck. Tap or hold **Control**, or another key you choose, and a glass panel appears. Your fingers on the trackpad map straight onto it.
 
+<p align="center">
+  <a href="docs/touchdeck.mp4"><img src="docs/touchdeck-preview.gif" width="320" alt="TouchDeck turning a MacBook trackpad into a deck of buttons"></a><br>
+  <a href="docs/touchdeck.mp4">Watch the 50-second tour (with sound)</a>
+</p>
+
 ## Install with a coding agent
 
 Give this prompt to a coding agent that can run commands on your Mac and read this repository.
