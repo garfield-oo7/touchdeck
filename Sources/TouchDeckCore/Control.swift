@@ -23,9 +23,6 @@ public protocol Control: AnyObject {
     /// the deck, or nil.
     @discardableResult
     func cycle() -> String?
-    /// Something is using this control right now (e.g. Murmur is recording from the
-    /// mic); the deck tints the icon.
-    var isLive: Bool { get }
 }
 
 public extension Control {
@@ -33,7 +30,6 @@ public extension Control {
     var canMute: Bool { false }
     func toggleMute() -> String? { nil }
     func cycle() -> String? { nil }
-    var isLive: Bool { false }
 }
 
 /// The item after `current` in `list`, wrapping around. If `current` isn't in the list,

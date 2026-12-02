@@ -3,9 +3,8 @@ import ApplicationServices
 import TouchDeckCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let murmur = MurmurLink()
     private let t3 = T3Link()
-    private lazy var deck = DeckController(murmur: murmur, t3: t3)
+    private lazy var deck = DeckController(t3: t3)
     private let tap = EventTap()
     private let permissions = Permissions()
     private lazy var setup = SetupWindowController(permissions: permissions) { [weak self] in self?.tap.isRunning ?? false }
@@ -25,11 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap.onShow = { [weak self] latched in self?.deck.show(latched: latched) }
         tap.onHide = { [weak self] in self?.deck.hide() }
 
-        murmur.onChange = { [weak self] in self?.deck.murmurChanged() }
         t3.onChange = { [weak self] in self?.deck.t3Changed() }
         deck.onRequestClose = { [weak self] in self?.tap.dismiss() }
         _ = deck
-        murmur.start()
         t3.start()
         closeDeckOnSleepAndWake()
 
@@ -129,24 +126,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Submenu listing every device in one direction, current one checked. The
-    /// microphone menu also says which mic the slider controls.
+    /// microphone menu also resets the mic level.
     private func deviceMenu(_ title: String, input: Bool) -> NSMenuItem {
         let current = AudioDevice.current(input: input)
         let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         let sub = NSMenu()
         if input {
-            deck.mic.refresh()
-            let target = deck.mic.target
-            let name = target.device?.name ?? "none"
-            sub.addItem(disabled(target.source == .murmur ? "Slider: \(name) (Murmur's mic)" : "Slider: \(name) (system input)"))
-            if let status = murmur.status, target.source == .murmur, !status.followsSystemInput {
-                sub.addItem(disabled("Murmur keeps its own mic; choosing below changes the system input"))
-            }
-            let reset = item("Reset Slider Mic to \(Int(defaultMicSensitivity * 100))%", #selector(resetMic))
-            reset.isEnabled = target.device != nil
+            let reset = item("Reset Mic to \(Int(defaultMicSensitivity * 100))%", #selector(resetMic))
+            reset.isEnabled = current != nil
             sub.addItem(reset)
             sub.addItem(.separator())
-            sub.addItem(disabled("System input"))
         }
         let devices = AudioDevice.all(input: input, includeSkipped: true)
         for d in devices {

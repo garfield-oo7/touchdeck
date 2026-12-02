@@ -203,7 +203,7 @@ public enum DevPad {
 
         # More ideas:
         # SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
-        # Murmur   | @app           | app Murmur
+        # Notes    | @app           | app Notes
         # Focus    | moon.fill      | shortcut Toggle Focus
         """
 }
