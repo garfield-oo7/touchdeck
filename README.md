@@ -39,7 +39,7 @@ You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Com
 - **Preview:** previous and next page, zoom, fit, actual size, rotate, thumbnails, markup, highlight and full screen. Paging, zoom and rotate keep the deck open.
 - **Numpad:** lift your finger on a key to type it. Rest on **⌫** to keep deleting.
 
-Shortcuts that use the trigger key (Ctrl-C, Ctrl-click, Option-E, …) keep working. They never open the deck. While the deck is up, the cursor stays still and clicks are ignored.
+Shortcuts that use the trigger key (Ctrl-C, Ctrl-click, Option-E, …) keep working. They never open the deck. While the deck is up, the trackpad works the deck. It doesn't move the cursor, and its clicks and scrolls don't reach your app. An external mouse keeps moving the cursor, clicking and scrolling. Its clicks leave a tapped-open deck open. While you hold the trigger key, a click comes with that key held (Control-click by default).
 
 ## Install
 
