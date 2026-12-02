@@ -20,7 +20,7 @@ You'll need macOS 14 or later and a trackpad. Your agent can request Apple's Com
 
 ## Using it
 
-- **Trigger key:** Control opens the deck by default. To use another key, choose it in the menu bar under **Trigger Key**: Control, Option, Right Option, Right Command, or Fn (Globe). With Right Option or Right Command, the left key keeps working as usual. To open the deck only by holding the key, turn off **Tap … to Toggle Deck**.
+- **Trigger key:** Control opens the deck by default. To use another key, choose it in the menu bar under **Trigger Key**: Control, Option, Right Option, Right Command, or Fn (Globe). With Right Option or Right Command, the left key keeps working as usual. To open the deck only by holding the key, turn off **Tap … to Toggle Deck**. TouchDeck saves both settings for your Mac account and keeps them when you update.
 - **Fn (Globe):** before you choose it, open **System Settings → Keyboard** and set **Press 🌐 key to** to **Do Nothing**. Otherwise macOS also shows emoji, starts dictation, or switches the input source when you press the key. Some external keyboards don't have it.
 - **Open:** tap the trigger key (the deck stays open) or hold it (the deck closes when you let go).
 - **Close:** tap the trigger key again or press Escape (or let go of the key, if you held it). Other keys go to your app as usual and leave the deck open.
