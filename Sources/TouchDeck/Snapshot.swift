@@ -18,7 +18,7 @@ enum Snapshot {
     ]
 
     /// The cell a finger rests on, one per screen with a button panel.
-    static let touchedLabels: Set = ["T3 Box", "5", "Continue", "Play/Pause", "Prev match", "Copy style", "Flag",
+    static let touchedLabels: Set = ["Terminal", "5", "Continue", "Play/Pause", "Prev match", "Copy style", "Flag",
                                      "Actual size"]
 
     /// Made-up threads for the T3 pad's tiles, one in each state plus an empty tile.

@@ -197,13 +197,17 @@ public enum DevPad {
         # Changes apply the next time the deck opens. Pads for one app go in the Pads
         # folder (menu bar: Open Pads Folder…).
 
-        T3       | @app        | app T3 Code (Beta)
-        T3 Box   | server.rack | safari http://100.70.46.2:3773/
-        Terminal | @app        | app Terminal
+        Finder     | @app              | app Finder
+        Terminal   | @app              | app Terminal
+        Settings   | @app              | app System Settings
+        Notes      | @app              | app Notes
+        Screenshot | camera.viewfinder | keys cmd+shift+5
+        Lock       | lock.fill         | keys ctrl+cmd+q
 
         # More ideas:
-        # SSH Box  | terminal.fill  | shell open -na Ghostty --args -e ssh lostcase
-        # Notes    | @app           | app Notes
-        # Focus    | moon.fill      | shortcut Toggle Focus
+        # Mail     | @app       | app Mail
+        # Calendar | @app       | app Calendar
+        # Docs     | book       | url https://support.apple.com/guide/mac-help/welcome/mac
+        # Focus    | moon.fill  | shortcut Toggle Focus
         """
 }
