@@ -92,7 +92,8 @@ final class DeckController {
         flushTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             guard let self else { return }
             // Frames can pause while a finger rests still, so key repeat also runs here.
-            self.apply(self.tracker.tick(at: Self.now()))
+            let events = self.tracker.tick(at: Self.now())
+            if !events.isEmpty { self.apply(events) }
             self.flush()
             self.followTrackpad()   // the grace after a lift runs out between frames
         }
