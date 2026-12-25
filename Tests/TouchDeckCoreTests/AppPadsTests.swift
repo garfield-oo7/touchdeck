@@ -328,6 +328,58 @@ final class DeckScreensTests: XCTestCase {
         check(t3, userPads: [elsewhere], names: ["Controls", "Dev"], opening: 0)
     }
 
+    func testRemovingAMalformedOverrideRestoresTheShippedPad() {
+        let original = DeckScreens.compose(front: t3, devPad: dev).screens[1]
+        let mine = AppPad.parse(name: "t3", text: "@app com.t3tools.t3code\n@t3-threads 13\nMine | - | keys esc")
+        let edited = DeckScreens.compose(front: t3, devPad: dev, userPads: [mine]).screens[1]
+        XCTAssertEqual(edited.panel.cells.map(\.label), ["Mine"])
+        XCTAssertEqual(edited.threadSlots, 0)
+        XCTAssertEqual(edited.errors.count, 1)
+        XCTAssertTrue(edited.errors.first?.hasPrefix("line 2:") == true)
+
+        let restored = DeckScreens.compose(front: t3, devPad: dev).screens[1]
+        XCTAssertEqual(restored.name, "T3")
+        XCTAssertEqual(restored.errors, [])
+        XCTAssertEqual(restored.threadSlots, 8)
+        XCTAssertEqual(restored.panel.cells, original.panel.cells)
+    }
+
+    func testOnlyTheFirstCaseVariantReplacesTheShippedPad() {
+        let pads = ["T3", "t3"].map { AppPad(name: $0, apps: ["Editor"], panel: dev) }
+        for order in [pads, Array(pads.reversed())] {
+            let sorted = order.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            check(FrontApp(name: "editor"), userPads: order, names: ["Controls", sorted[1], "Dev"], opening: 1)
+        }
+    }
+
+    func testAllExactDuplicatesOfTheOverrideLeaveTheCustomList() {
+        let first = AppPad(name: "T3", apps: ["Other"], panel: dev)
+        let duplicate = AppPad(name: "T3", apps: ["Editor"], panel: dev)
+        check(FrontApp(name: "Editor"), userPads: [first, duplicate], names: ["Controls", "Dev"], opening: 0)
+        check(FrontApp(name: "Other"), userPads: [first, duplicate], names: ["Controls", "T3", "Dev"], opening: 1)
+    }
+
+    func testCustomPadOrderUsesLocalizedFileNames() {
+        for names in [["Z", "Å", "Ä"], ["Pad10", "Pad2"]] {
+            let pads = names.map { AppPad(name: $0, apps: ["Editor"], panel: dev) }
+            let first = names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }[0]
+            check(FrontApp(name: "Editor"), userPads: pads, names: ["Controls", first, "Dev"], opening: 1)
+        }
+    }
+
+    func testPageMatchingUsesCurrentSitesAndStripsOnlyOneWWW() {
+        let front = FrontApp(bundleID: "TEST.Browser", page: " \nHTTPS://WWW.WWW.Example.test/Path?q=1 ")
+        var pad = AppPad.parse(name: "Local", text: "@site-in test.browser example.test/path\nGo | - | keys g")
+        pad.sites = ["https://www.", "example.test/path"]
+        XCTAssertFalse(pad.matchesPage(front))
+        check(front, userPads: [pad], names: ["Controls", "Dev"], opening: 0)
+
+        pad.sites[1] = " HTTP://www.www.example.test/PATH "
+        XCTAssertTrue(pad.matchesPage(front))
+        let deck = DeckScreens.compose(front: front, devPad: dev, userPads: [pad])
+        XCTAssertEqual(deck.screens.map(\.forPage), [false, true, false])
+    }
+
     func testFirstUserPadByFileNameWins() {
         let b = AppPad.parse(name: "b", text: "@app Safari\nB | - | keys esc")
         let a = AppPad.parse(name: "A", text: "@app safari\nA | - | keys esc")

@@ -20,6 +20,8 @@ public struct DeckScreen {
 
 /// Which screens the deck shows for the app in front.
 public enum DeckScreens {
+    private static let defaultPads = AppPad.defaultTexts.map { AppPad.parse(name: $0.name, text: $0.text) }
+
     /// Controls, then the pad for `front` if there is one, then Dev. The deck opens on
     /// the app pad, else on Controls.
     ///
@@ -31,13 +33,20 @@ public enum DeckScreens {
     public static func compose(front: FrontApp?, devPad: Panel, devPadErrors: [String] = [],
                                userPads: [AppPad] = []) -> (screens: [DeckScreen], opening: Int) {
         let user = userPads.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        func file(named name: String) -> AppPad? {
-            user.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        var overrideNames = Set<String>()
+        let shipped = defaultPads.map { pad in
+            guard let file = user.first(where: { $0.name.caseInsensitiveCompare(pad.name) == .orderedSame }) else {
+                return pad
+            }
+            overrideNames.insert(file.name)
+            return file
         }
-        let shipped = AppPad.defaultTexts.map { file(named: $0.name) ?? AppPad.parse(name: $0.name, text: $0.text) }
-        let own = user.filter { pad in !AppPad.defaultTexts.contains { file(named: $0.name)?.name == pad.name } }
+        let own = user.filter { !overrideNames.contains($0.name) }
         let candidates = own + shipped + [AppPad.numpad]
-        let pagePad = front.flatMap { app in candidates.first { $0.matchesPage(app) } }
+        let pagePad = front?.page.flatMap { page in
+            let normalized = AppPad.normalized(page)
+            return candidates.first { $0.matchesPage(normalizedPage: normalized, bundleID: front?.bundleID) }
+        }
         let pad = pagePad ?? front.flatMap { app in candidates.first { $0.matches(app) } }
 
         var pages: [(name: String, panel: Panel, errors: [String], threadSlots: Int, forPage: Bool)] =
