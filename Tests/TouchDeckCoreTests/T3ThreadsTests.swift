@@ -73,6 +73,60 @@ final class T3ThreadsDecodeTests: XCTestCase {
         XCTAssertEqual(threads.map(\.title), ["A", "B"])
     }
 
+    func testRecencyMatchesFoundation() throws {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let whole = ISO8601DateFormatter()
+        var dates = [
+            "1582-10-10T00:00:00Z", "1583-01-01T00:00:00.01+23:59", "9999-12-31T23:59:59.999-23:59",
+            "1969-12-31T23:59:59.999999999Z", "1970-01-01T00:00:00.000000001Z",
+            "2024-02-29T23:59:59Z", "2025-02-29T00:00:00Z", "1900-02-29T00:00:00Z",
+            "2000-02-29T00:00:00.001+05:30", "1969-12-31T23:59:59.999-08:00",
+            "2024-04-31T23:59:59Z", "2024-13-01T00:00:00Z", "2024-01-01T00:00:60Z",
+            "2024-01-01T12:34:56+0530", "2024-01-01T12:34:56+25:00", "2024-01-01T12:34:56.Z",
+            "2024-01-01T12:34:56.5-0330", "2024-01-01T12:34:56-00:45", "2024-01-01T12:34:56.123\0Z",
+            "2024-01-01T12:34:56.9999999999Z", "2024-01-01T12:34:56.123456789123456789Z",
+            "2024-01-01T12:34:56.123Zextra", "2024-01-01T12:34:56.éZ", "bad", "",
+        ]
+        var seed: UInt64 = 42
+        func next(_ limit: Int) -> Int {
+            seed = seed &* 6364136223846793005 &+ 1
+            return Int(seed >> 32) % limit
+        }
+        for _ in 0..<512 {
+            let civil = String(format: "%04d-%02d-%02dT%02d:%02d:%02d",
+                               1600 + next(8400), 1 + next(12), 1 + next(31), next(24), next(60), next(60))
+            let digits = (0..<next(10)).map { _ in String(next(10)) }.joined()
+            let zone = ["Z", "+05:30", "-08:00", "+00:45", "-03:30"][next(5)]
+            dates.append(civil + (digits.isEmpty ? "" : "." + digits) + zone)
+        }
+        let rows = dates.enumerated().map { ["id": String($0.offset), "updatedAt": $0.element] }
+        let json = try JSONEncoder().encode(["threads": rows])
+        let threads = try XCTUnwrap(T3Threads.decode(json, now: now))
+        XCTAssertEqual(threads.count, dates.count)
+        for (thread, date) in zip(threads, dates) {
+            let expected = fractional.date(from: date) ?? whole.date(from: date) ?? .distantPast
+            XCTAssertEqual(thread.recency, expected, date)
+        }
+    }
+
+    func testSnoozeAndUnreadUseStrictMillisecondBoundaries() throws {
+        let json = """
+            { "threads": [
+              { "id": "visible", "snoozedUntil": "2026-11-20T17:30:00.000999+05:30" },
+              { "id": "hidden", "snoozedUntil": "2026-11-20T12:00:00.001Z" },
+              { "id": "seen", "latestRunCompletedAt": "2026-11-20T08:30:00.0109-03:30",
+                "lastVisitedAt": "2026-11-20T12:00:00.01Z" },
+              { "id": "new", "latestRunCompletedAt": "2026-11-20T12:00:00.01Z",
+                "lastVisitedAt": "2026-11-20T12:00:00.0099Z" }
+            ] }
+            """
+        let threads = try XCTUnwrap(T3Threads.decode(Data(json.utf8), now: now))
+        XCTAssertEqual(threads.map(\.id), ["visible", "seen", "new"])
+        XCTAssertEqual(threads.map(\.state), [.idle, .idle, .unread])
+        XCTAssertEqual(threads.first { $0.id == "seen" }?.recency, threads.first { $0.id == "new" }?.recency)
+    }
+
     func testMissingTitleReadsUntitled() {
         XCTAssertEqual(decoded().first { $0.id == "untitled" }?.title, "Untitled")
     }
@@ -115,6 +169,18 @@ final class T3ThreadsArrangeTests: XCTestCase {
     }
 
     func ids(_ slots: [T3Thread?]) -> [String?] { slots.map { $0?.id } }
+
+    func testDuplicateIDsUseFirstValueAndCountTowardsEvictionCutoff() {
+        let first = t("a", .running)
+        let ranked = [first, t("a", .failed), t("b"), t("c", .unread)]
+        let slots = [t("c"), t("a"), nil]
+        XCTAssertEqual(T3Threads.arrange(slots: [], ranked: ranked, mayEvict: false), [])
+        XCTAssertEqual(T3Threads.arrange(slots: slots, ranked: ranked, mayEvict: true),
+                       [t("b"), first, t("c", .unread)])
+        XCTAssertEqual(T3Threads.arrange(slots: slots, ranked: ranked, mayEvict: false),
+                       [t("c", .unread), first, t("b")])
+        XCTAssertEqual(T3Threads.arrange(slots: [nil, nil], ranked: ranked, mayEvict: true), [first, t("b")])
+    }
 
     func testEmptySlotsFillInRankOrderFirstSlotFirst() {
         let slots = T3Threads.arrange(slots: [nil, nil, nil], ranked: [t("a"), t("b"), t("c"), t("d")], mayEvict: true)
