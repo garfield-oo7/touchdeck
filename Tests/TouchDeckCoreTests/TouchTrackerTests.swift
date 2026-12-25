@@ -170,6 +170,24 @@ final class TouchTrackerTests: XCTestCase {
 
     // MARK: Key repeat (⌫ at x 0.95, y 0.95)
 
+    func testEmptyTicksPreserveTouchesAndHighlightsBetweenRepeats() {
+        let layout = DeckLayout.panelScreen(tabCount: 3)
+        let panel = NumpadPanel()
+        t = TouchTracker(layout: layout, panel: panel)
+        let key = TouchSample(id: 1, x: 0.95, y: 0.8, state: 4)
+        let tab = TouchSample(id: 2, x: 0.5, y: 0.95, state: 4)
+        XCTAssertEqual(t.process([key, tab], at: 0), [])
+
+        for time in [0.399, 0.449] {
+            XCTAssertEqual(t.tick(at: time), [])
+            XCTAssertEqual(t.fingers[1]?.position, key.position)
+            XCTAssertEqual(t.fingers[2]?.position, tab.position)
+            XCTAssertEqual(t.highlightedCells.map { panel.cells[$0].label }, ["⌫"])
+            XCTAssertEqual(t.pressedTabs, [1])
+            XCTAssertEqual(typedLabels(t.tick(at: time + 0.001)), ["⌫"])
+        }
+    }
+
     func testHoldingBackspaceRepeats() {
         t.repeatDelay = 0.4
         t.repeatInterval = 0.05
