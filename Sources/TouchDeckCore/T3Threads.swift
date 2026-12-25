@@ -63,17 +63,31 @@ public enum T3Threads {
     /// nothing leaves and a thread missing from `ranked` stays as it was. Empty tiles then
     /// fill, first tile first, with the best-ranked threads that have none.
     public static func arrange(slots: [T3Thread?], ranked: [T3Thread], mayEvict: Bool) -> [T3Thread?] {
-        let byID = Dictionary(ranked.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let top = Set(ranked.prefix(slots.count).map(\.id))
-        var result = slots.map { slot -> T3Thread? in
-            guard let slot, !mayEvict || top.contains(slot.id) else { return nil }
-            return byID[slot.id] ?? slot
+        guard !slots.isEmpty else { return [] }
+
+        var needed = Set(slots.compactMap { $0?.id })
+        var fresh: [String: T3Thread] = [:]
+        if !needed.isEmpty {
+            for thread in ranked.prefix(mayEvict ? slots.count : ranked.count) {
+                if needed.remove(thread.id) != nil { fresh[thread.id] = thread }
+                if needed.isEmpty { break }
+            }
         }
+        var result = slots.map { slot -> T3Thread? in
+            guard let slot else { return nil }
+            return fresh[slot.id] ?? (mayEvict ? nil : slot)
+        }
+        guard result.contains(nil) else { return result }
+
         var placed = Set(result.compactMap { $0?.id })
-        var candidates = ranked.filter { placed.insert($0.id).inserted }.makeIterator()
+        var candidates = ranked.makeIterator()
         for i in result.indices where result[i] == nil {
-            guard let next = candidates.next() else { break }
-            result[i] = next
+            while let next = candidates.next() {
+                if placed.insert(next.id).inserted {
+                    result[i] = next
+                    break
+                }
+            }
         }
         return result
     }
@@ -176,18 +190,81 @@ public enum T3Threads {
         }
     }
 
-    /// ISO 8601 times, with or without fractional seconds.
-    private struct ISODates {
-        let fractional: ISO8601DateFormatter = {
+    /// Each response owns its fallback formatters. Most responses need neither.
+    private final class ISODates {
+        private lazy var fractional: ISO8601DateFormatter = {
             let f = ISO8601DateFormatter()
             f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             return f
         }()
-        let whole = ISO8601DateFormatter()
+        private lazy var whole = ISO8601DateFormatter()
 
         func parse(_ s: String?) -> Date? {
-            guard let s else { return nil }
+            guard var s else { return nil }
+            if let date = s.withUTF8(Self.internetDate) { return date }
             return fractional.date(from: s) ?? whole.date(from: s)
+        }
+
+        /// YYYY-MM-DDTHH:MM:SS[.fraction](Z|±HH:MM). Leave normalization and
+        /// uncommon forms to Foundation so they retain the same meaning.
+        private static func internetDate(_ bytes: UnsafeBufferPointer<UInt8>) -> Date? {
+            func pair(_ i: Int) -> Int? {
+                let a = bytes[i] &- UInt8(ascii: "0"), b = bytes[i + 1] &- UInt8(ascii: "0")
+                guard a < 10, b < 10 else { return nil }
+                return Int(a) * 10 + Int(b)
+            }
+            guard (20...35).contains(bytes.count),
+                  bytes[4] == UInt8(ascii: "-"), bytes[7] == UInt8(ascii: "-"), bytes[10] == UInt8(ascii: "T"),
+                  bytes[13] == UInt8(ascii: ":"), bytes[16] == UInt8(ascii: ":"),
+                  let century = pair(0), let suffix = pair(2),
+                  let month = pair(5), (1...12).contains(month), let day = pair(8),
+                  let hour = pair(11), hour < 24, let minute = pair(14), minute < 60,
+                  let second = pair(17), second < 60 else { return nil }
+            let year = century * 100 + suffix
+            guard year > 1582 else { return nil } // Gregorian calendar cutover
+            let lastDay: Int
+            switch month {
+            case 2:
+                let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+                lastDay = leap ? 29 : 28
+            case 4, 6, 9, 11: lastDay = 30
+            default: lastDay = 31
+            }
+            guard (1...lastDay).contains(day) else { return nil }
+
+            var offset = 0
+            let zone: Int
+            if bytes.last == UInt8(ascii: "Z") {
+                zone = bytes.count - 1
+            } else {
+                zone = bytes.count - 6
+                guard zone >= 19, bytes[zone] == UInt8(ascii: "+") || bytes[zone] == UInt8(ascii: "-"),
+                      bytes[zone + 3] == UInt8(ascii: ":"),
+                      let h = pair(zone + 1), h < 24, let m = pair(zone + 4), m < 60 else { return nil }
+                offset = (h * 60 + m) * 60 * (bytes[zone] == UInt8(ascii: "+") ? 1 : -1)
+            }
+
+            var millis = 0
+            if zone != 19 {
+                // Foundation truncates to milliseconds. Longer than nine digits
+                // can overflow its fraction parser, so let it handle those.
+                guard bytes[19] == UInt8(ascii: "."), (21...29).contains(zone) else { return nil }
+                var place = 100
+                for i in 20..<zone {
+                    let digit = bytes[i] &- UInt8(ascii: "0")
+                    guard digit < 10 else { return nil }
+                    millis += Int(digit) * place
+                    place /= 10
+                }
+            }
+
+            // Hinnant's days_from_civil, with March as the first month.
+            let y = year - (month <= 2 ? 1 : 0)
+            let m = month + (month <= 2 ? 9 : -3)
+            let dayOfYear = (153 * m + 2) / 5 + day - 1
+            let days = 365 * y + y / 4 - y / 100 + y / 400 + dayOfYear - 719468
+            let seconds = days * 86400 + hour * 3600 + minute * 60 + second - offset
+            return Date(timeIntervalSince1970: Double(seconds * 1000 + millis) / 1000)
         }
     }
 }
