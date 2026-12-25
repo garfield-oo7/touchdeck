@@ -47,19 +47,25 @@ public struct AppPad {
 
     /// True when an `@app` value equals the app's bundle id or name, ignoring case.
     public func matches(_ app: FrontApp) -> Bool {
-        let ids = [app.bundleID, app.name].compactMap { $0 }
-        return apps.contains { value in ids.contains { $0.caseInsensitiveCompare(value) == .orderedSame } }
+        apps.contains { value in
+            app.bundleID?.caseInsensitiveCompare(value) == .orderedSame ||
+            app.name?.caseInsensitiveCompare(value) == .orderedSame
+        }
     }
 
     /// Matches a normalized address prefix. An `@site-in` rule also requires the browser's bundle ID.
     public func matchesPage(_ app: FrontApp) -> Bool {
-        guard let page = app.page.map(Self.normalized) else { return false }
+        guard let page = app.page else { return false }
+        return matchesPage(normalizedPage: Self.normalized(page), bundleID: app.bundleID)
+    }
+
+    func matchesPage(normalizedPage page: String, bundleID: String?) -> Bool {
         func matchesAddress(_ site: String) -> Bool {
             let prefix = Self.normalized(site)
             return !prefix.isEmpty && page.hasPrefix(prefix)
         }
         return sites.contains(where: matchesAddress) || browserSites.contains { rule in
-            app.bundleID?.caseInsensitiveCompare(rule.browserID) == .orderedSame && matchesAddress(rule.address)
+            bundleID?.caseInsensitiveCompare(rule.browserID) == .orderedSame && matchesAddress(rule.address)
         }
     }
 
